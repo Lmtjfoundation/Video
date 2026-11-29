@@ -15,9 +15,10 @@ import { engineFor, ownAudio, ownClipEngineInfo, ownClipFile, ownClipStatus, own
 import { kvGet, kvSet, log } from "../repo";
 import { mediaDuration, runCmd } from "../render";
 import { nowIso, sleep, uid } from "../utils";
-import { allShots, LAST_RESORT_TAKE, motionPrompt, nameTags, negativeFor, omniPrompt, portraitPrompt, shotMax, stillPrompt, type EpisodeAspect, type EpisodeLength, type EpisodePlan, type Shot } from "./plan";
+import { allShots, LAST_RESORT_TAKE, motionPrompt, nameTags, negativeFor, normalizePlan, omniPrompt, portraitPrompt, shotMax, stillPrompt, type EpisodeAspect, type EpisodeLength, type EpisodePlan, type Shot } from "./plan";
 import { buildTimeline, captions, type Timeline } from "./timeline";
 import { writeEpisodePlan } from "./write";
+import { toEpisodeRaw, type ShowrunnerPackage } from "../showrunner/doc";
 
 /**
  * Episode Studio's production line. Every step saves its work in the episode's folder and its progress in the
@@ -30,8 +31,8 @@ import { writeEpisodePlan } from "./write";
  * moving footage: a shot that can't be filmed borrows a neighbouring shot's footage, never a still picture.
  */
 export type FilmEngine = "gemini" | "own";
-/** The longest shot the writer may plan when Gemini films (it makes 3-15 second clips). */
-const OMNI_SHOT_MAX = 8;
+/** The longest shot the writer may plan when Gemini films: it makes 3-15 second clips, but 3-6 second shots stay sharp and controllable. */
+const OMNI_SHOT_MAX = 6;
 export type Step = "queued" | "planning" | "casting" | "stills" | "voices" | "filming" | "lipsync" | "sound" | "finishing" | "done" | "failed";
 export const STEP_LABEL: Record<Step, string> = {
   queued: "Waiting to start",
@@ -71,6 +72,8 @@ export interface EpisodeRecord {
   clips: Record<string, ClipState>;
   /** Who films the shots: Gemini Omni in 4K, or Vueio's GPU engine. Chosen when the episode starts. */
   engine?: FilmEngine;
+  /** A Writers Room package to film as written (the writer step is skipped). */
+  source?: ShowrunnerPackage;
   /** Shots dropped because their picture couldn't be made (e.g. a safety filter), so the episode still finishes. */
   dropped?: string[];
   mediaId?: string;
@@ -101,8 +104,8 @@ async function save(r: EpisodeRecord) {
   await kvSet(row(r.id), r);
 }
 
-export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine }): Promise<EpisodeRecord> {
-  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
+export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine; source?: ShowrunnerPackage }): Promise<EpisodeRecord> {
+  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, source: o.source, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
   await save(r);
   const ids = (await kvGet<string[]>(INDEX)) ?? [];
   await kvSet(INDEX, [r.id, ...ids.filter((x) => x !== r.id)].slice(0, 50));
@@ -214,6 +217,11 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
       }
     }
     const maxShot = r.engine === "gemini" ? OMNI_SHOT_MAX : shotMax(maxSeconds);
+    if (!r.plan && r.source) {
+      // Written in the Writers Room: filmed as written, each shot held to what this camera can film.
+      r.plan = normalizePlan(toEpisodeRaw(r.source), r.length, maxShot);
+      await save(r);
+    }
     if (!r.plan) {
       await step("planning", "Writing the episode: cast, script and shot list…", 2);
       r.plan = await writeEpisodePlan({ prompt: r.prompt, length: r.length, aspect: r.aspect, maxShot });
@@ -271,7 +279,7 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
         const line = s.line!;
         const v = line.speaker === "N" ? plan.narrator : plan.cast.find((c) => c.key === line.speaker);
         if (!v) continue;
-        await fs.writeFile(f, await azureSpeakActed(line.text, v.voice, { style: line.style, rate: v.rate }));
+        await fs.writeFile(f, await azureSpeakActed(line.text, v.voice, { style: line.style, rate: v.rate, say: plan.say }));
       }
       seconds[s.id] = await mediaDuration(f);
     }

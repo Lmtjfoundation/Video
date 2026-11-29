@@ -6,6 +6,8 @@ import { api } from "@/lib/client";
 import { jobStarted } from "@/lib/jobs-client";
 import { Badge, Button, Card, CardHeader, Empty, Field, PageHeader, Select, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { WritersRoomPanel } from "@/components/writers-room-panel";
+import type { ShowrunnerPackage } from "@/lib/showrunner/doc";
 
 type Frame = { id: string; image: string; done: boolean; verdict: string | null };
 type Episode = {
@@ -101,6 +103,18 @@ export default function EpisodeStudio() {
       toast((e as Error).message, "error");
     } finally {
       setBusy(false);
+    }
+  }
+  /** Films a Writers Room package as written: its cast, script and shots go straight to filming. */
+  async function filmPackage(p: ShowrunnerPackage) {
+    if (blockers.length) return toast(`Episode Studio needs: ${blockers.map((k) => READY_LABEL[k as keyof Data["ready"]] ?? k).join(", ")}.`, "error");
+    try {
+      await api("/api/episodes", { body: { action: "create", showrunnerId: p.id, engine: camera } });
+      jobStarted();
+      toast(`Filming “${p.title}” as written. It keeps going if you leave this page.`, "success");
+      await Promise.all([load(), refresh()]);
+    } catch (e) {
+      toast((e as Error).message, "error");
     }
   }
   async function act(action: "resume" | "delete", id: string) {
@@ -217,6 +231,13 @@ export default function EpisodeStudio() {
       </div>
 
       <div className="mt-6 space-y-5">
+        <WritersRoomPanel
+          className="mt-5"
+          defaultKind="series"
+          seed={prompt}
+          actions={[{ label: camera === "gemini" ? "Film this episode in 4K" : "Film this episode", icon: <Clapperboard className="h-3.5 w-3.5" />, run: filmPackage }]}
+        />
+
         {data && !data.episodes.length && <Empty icon={<ListVideo className="h-6 w-6" />} title="No episodes yet" body="Your episodes appear here, step by step, while they're made." />}
         {data?.episodes.map((e) => (
           <Card key={e.id}>

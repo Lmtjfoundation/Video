@@ -143,6 +143,29 @@ export interface EpisodePlan {
   beats: Beat[];
   /** The score: genre, instruments, tempo, how it moves through the episode. */
   music: string;
+  /** How the voices say hard names and places ("Treme" → "truh-MAY"); captions keep the real spelling. */
+  say?: Pronunciation[];
+}
+
+export interface Pronunciation {
+  word: string;
+  say: string;
+}
+
+/**
+ * Wraps each hard word in already-escaped SSML text in a <sub alias> so the voice says it right: "Treme" is read as
+ * "truh-MAY". Whole words only, any case; the longest words first so "New Orleans" wins over "Orleans".
+ */
+export function pronounceSsml(escaped: string, say: Pronunciation[] | undefined, esc: (s: string) => string): string {
+  if (!say?.length) return escaped;
+  const list = [...say].filter((p) => p.word.trim() && p.say.trim()).sort((a, b) => b.word.length - a.word.length);
+  if (!list.length) return escaped;
+  const re = new RegExp(`(<sub [^>]*>.*?</sub>)|\\b(${list.map((p) => esc(p.word.trim()).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})\\b`, "gi");
+  return escaped.replace(re, (m, done: string | undefined, word: string | undefined) => {
+    if (done || !word) return m;
+    const p = list.find((x) => esc(x.word.trim()).toLowerCase() === word.toLowerCase());
+    return p ? `<sub alias="${esc(p.say.trim())}">${word}</sub>` : m;
+  });
 }
 
 const clean = (s: unknown, max: number) => (typeof s === "string" ? s.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -239,7 +262,11 @@ export function normalizePlan(raw: unknown, length: EpisodeLength, maxShot = sho
     beats.splice(at, 0, { name: "title", mood: "golden", card: { title: series.toUpperCase(), sub: title.toUpperCase() === series.toUpperCase() ? undefined : title.toUpperCase(), seconds: 3.5, style: "series" } });
   }
   const accent = /^#[0-9a-f]{6}$/i.test(String(p.accent ?? "")) ? String(p.accent) : "#E8C470";
-  return { series, title, logline: clean(p.logline, 300), look: clean(p.look, 400) || "photoreal cinematic film still, anamorphic lens, natural skin texture, rich color with deep shadows, subtle film grain", accent, narrator, cast, beats, music: clean(p.music, 400) || "cinematic score, emotional strings and low piano, steady pulse" };
+  const say = (Array.isArray(p.say) ? (p.say as Record<string, unknown>[]) : [])
+    .map((x) => ({ word: clean(x.word, 40), say: clean(x.say, 60) }))
+    .filter((x) => x.word && x.say)
+    .slice(0, 30);
+  return { say: say.length ? say : undefined, series, title, logline: clean(p.logline, 300), look: clean(p.look, 400) || "photoreal cinematic film still, anamorphic lens, natural skin texture, rich color with deep shadows, subtle film grain", accent, narrator, cast, beats, music: clean(p.music, 400) || "cinematic score, emotional strings and low piano, steady pulse" };
 }
 
 export const allShots = (plan: EpisodePlan) => plan.beats.flatMap((b) => b.shots ?? []);
@@ -281,7 +308,7 @@ const SIMPLE_MOTION = "A slow, steady camera push-in. Everyone in the frame brea
 
 /** The motion prompt the video engine receives, with the rules that keep people moving like people. */
 export const motionPrompt = (shot: Shot, retake = 0) =>
-  `${retake ? "Continuous, clearly visible natural movement from the first frame to the last. " : ""}${retake >= LAST_RESORT_TAKE ? SIMPLE_MOTION : shot.motion} The people stay in place and keep facing the same way. Natural human motion, real-time speed. Photoreal cinematic film footage, consistent faces, natural lighting.`;
+  `${retake ? "Continuous, clearly visible natural movement from the first frame to the last. " : ""}${retake >= LAST_RESORT_TAKE ? SIMPLE_MOTION : shot.motion} The people stay in place and keep facing the same way. Natural human motion, real-time speed; smooth, controlled camera with no whip-pans, speed ramps or sudden zooms; background people stay distant and slow. Photoreal cinematic film footage, consistent faces, natural lighting. No text, subtitles or logos in the frame.`;
 
 /**
  * The prompt for Gemini Omni, which has no negative prompt: the motion, what to avoid, and the sound (replaced by the
@@ -291,5 +318,5 @@ export const omniPrompt = (shot: Shot, retake = 0) =>
   `${motionPrompt(shot, retake)}${shot.talking && retake < LAST_RESORT_TAKE ? " The person speaking talks naturally, lips and jaw moving with the words." : ""} Avoid: ${negativeFor(shot)}. Sound: natural ambience only, no music.`;
 
 export const NEGATIVE =
-  "blurry, distorted face, deformed hands, extra fingers, extra limbs, frozen, static, still image, slow motion, text, watermark, subtitles, cartoon, turning around, spinning, morphing, melting face, faces merging";
+  "blurry, distorted face, deformed hands, extra fingers, extra limbs, frozen, static, still image, slow motion, text, watermark, subtitles, captions, logo, cartoon, turning around, spinning, morphing, melting face, faces merging, whip pan, speed ramp, crash zoom, chaotic crowd, motion blur smear";
 export const negativeFor = (shot: Shot) => (shot.impacts?.length ? `${NEGATIVE}, muzzle flash, flames, fire, explosion, sparks` : NEGATIVE);

@@ -9,6 +9,8 @@ import { cn } from "@/lib/utils";
 import { Button, Card, CardHeader, Field, PageHeader, Select, Switch, Textarea } from "@/components/ui";
 import { MediaSelect, useMedia } from "@/components/voice-tools";
 import { MOVE_LABELS, movieCredits, type Grade, type MoviePlan, type Move } from "@/lib/movie-maker";
+import { WritersRoomPanel } from "@/components/writers-room-panel";
+import { toVideoIdea } from "@/lib/showrunner/doc";
 
 type Info = {
   styles: Record<string, string>;
@@ -117,6 +119,23 @@ export default function VideoLab() {
           {!info?.ready.pictures ? "Pictures aren't switched on yet. The admin connects Azure AI in Admin → App settings → Integrations." : "The motion engine isn't installed on this server yet."}
         </div>
       )}
+      <WritersRoomPanel
+        className="mb-6"
+        defaultKind="video"
+        seed={idea}
+        actions={[
+          {
+            label: "Use in Video Lab",
+            icon: <FlaskConical className="h-3.5 w-3.5" />,
+            run: (p) => {
+              setIdea(toVideoIdea(p));
+              setPlan(null);
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              toast("The script is in “Your idea”. Press Write the shots to plan it for filming.", "success");
+            },
+          },
+        ]}
+      />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>

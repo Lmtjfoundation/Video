@@ -1,6 +1,7 @@
 import "server-only";
 import { claudeJson } from "../llm";
 import { DEFAULT_PREMIUM_MODEL } from "../plans";
+import { CAMERA_MOVES } from "../showrunner/doc";
 import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, MOODS, normalizePlan, type EpisodeAspect, type EpisodeLength, type EpisodePlan } from "./plan";
 
 /**
@@ -24,7 +25,7 @@ CAST
 SHOTS (the most important part)
 - Every shot is filmed from a first-frame picture, then animated into real footage (at most ${Math.floor(maxShot * 10) / 10} seconds) by a video model. Nothing stays a still picture. Write for what that model does well.
 - still: the first frame. Composition, place, time of day, light, and exactly who is where. For people in the shot, name them by reference image in order: "image 1's man (LOCS) on the left, laughing; image 2's boy (JOJO) beside him". List those keys in "cast", in the same order (max 3 per shot). Shots with nobody from the cast (establishing shots, objects, crowds, cars) have "cast": [].
-- motion: ONE simple, natural action that keeps people in place: talking, reacting, gesturing, breathing, nodding, looking up, leaning in, walking slowly toward the camera, hands working on something, a slow camera push. NEVER: spinning, turning around, hugging or embracing, fighting, running across the frame, dancing in circles, a camera orbiting around people. Those break the faces.
+- motion: ONE simple, natural action plus ONE controlled camera move from: ${CAMERA_MOVES.join(", ")}. Never whip-pans, speed ramps, crash zooms or fast chaotic crowds (background people stay distant and slow). The action keeps people in place: talking, reacting, gesturing, breathing, nodding, looking up, leaning in, walking slowly toward the camera, hands working on something, a slow camera push. NEVER: spinning, turning around, hugging or embracing, fighting, running across the frame, dancing in circles, a camera orbiting around people. Those break the faces.
 - Mix wide, medium and close-up shots. Use close-ups for emotional lines. Use reaction shots and inserts (hands, objects) as coverage.
 - seconds: 3 to ${Math.floor(maxShot * 10) / 10}. Vary the rhythm: quick 3-second inserts and reactions, longer holds for emotional moments.
 - impacts: seconds into the shot where something hits hard (a gunshot, a door slam, a punch landing off-screen), for a shake and flash. Usually empty.
@@ -44,10 +45,14 @@ BEATS AND LOOK
 - mood: one of ${MOODS.join(", ")} (it sets the colour grade and the music).
 - look: one sentence of film look shared by every picture (lens, light, grain, palette).
 - accent: a #RRGGBB colour for titles and caption labels that suits the show.
+- Pictures never contain text: no signs to read, subtitles, captions, logos or lower-thirds. Titles, name tags and captions are added in post.
+
+PRONUNCIATION
+- say: every name or place a text-to-speech voice could get wrong, with a plain phonetic respelling: [{"word": "Treme", "say": "truh-MAY"}, {"word": "Tchoupitoulas", "say": "chop-ih-TOO-lus"}]. Lines keep the real spelling.
 - music: the score in one sentence: genre, instruments, tempo, how it moves.
 
 Return ONLY this JSON object:
-{"series": "...", "title": "...", "logline": "...", "look": "...", "accent": "#E8C470", "narrator": {"voice": "...", "rate": "+0%"} or null, "cast": [...], "beats": [...], "music": "..."}`;
+{"series": "...", "title": "...", "logline": "...", "look": "...", "accent": "#E8C470", "narrator": {"voice": "...", "rate": "+0%"} or null, "cast": [...], "beats": [...], "music": "...", "say": [...]}`;
 
 export async function writeEpisodePlan(o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; maxShot: number }): Promise<EpisodePlan> {
   const lim = EPISODE_LENGTHS[o.length];

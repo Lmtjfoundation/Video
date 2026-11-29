@@ -9,6 +9,8 @@ import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Selec
 import { PLATFORM_SPECS } from "@/lib/platforms/specs";
 import { PLATFORMS, type Platform } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { WritersRoomPanel } from "@/components/writers-room-panel";
+import { toSeriesPremise } from "@/lib/showrunner/doc";
 
 type Episode = { n: number; title: string; outline: string; hook: string; postId?: string; made: { status: string; message: string } | null };
 type Series = { id: string; title: string; logline: string; bible: string; characterIds: string[]; look: string; platform: Platform; length: string; episodes: Episode[] };
@@ -76,6 +78,22 @@ export default function SeriesStudio() {
   return (
     <>
       <PageHeader title="Series Studio" subtitle="Plan a whole series once, with a story bible, a recurring cast and every episode outlined. Then make each episode with the same characters and continuity." />
+      <WritersRoomPanel
+        className="mb-6"
+        defaultKind="series"
+        seed={premise}
+        actions={[
+          {
+            label: "Use as the series story",
+            icon: <BookOpen className="h-3.5 w-3.5" />,
+            run: (p) => {
+              setPremise(toSeriesPremise(p));
+              window.scrollTo({ top: 0, behavior: "smooth" });
+              toast("The bible and season are in “The story”. Pick the cast, then press Plan the series.", "success");
+            },
+          },
+        ]}
+      />
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[380px_1fr]">
         <div className="grid grid-cols-1 h-fit gap-6">
           <Card>

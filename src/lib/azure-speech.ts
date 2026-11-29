@@ -73,8 +73,8 @@ export async function azureSpeak(text: string, voice: string, speed = 1): Promis
  * A character's line, acted: one of the Episode Studio's voices, in an acting style when the voice has one (sad,
  * shouting, whispering…), at its own pace. 48 kHz mono WAV.
  */
-export async function azureSpeakActed(text: string, voice: string, o: { style?: string; rate?: string } = {}): Promise<Buffer> {
-  const { voiceInfo, ACTING_STYLES } = await import("./episode-studio/plan");
+export async function azureSpeakActed(text: string, voice: string, o: { style?: string; rate?: string; say?: { word: string; say: string }[] } = {}): Promise<Buffer> {
+  const { voiceInfo, ACTING_STYLES, pronounceSsml } = await import("./episode-studio/plan");
   const v = voiceInfo(voice);
   if (!v) throw new Error(`Unknown voice: ${voice}`);
   const words = stripTags(text).trim();
@@ -84,7 +84,7 @@ export async function azureSpeakActed(text: string, voice: string, o: { style?: 
   const body =
     `<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xmlns:mstts="https://www.w3.org/2001/mstts" xml:lang="en-US"><voice name="${esc(voice)}">` +
     (style ? `<mstts:express-as style="${style}" styledegree="1.3">` : "") +
-    `<prosody rate="${pace}">${esc(words)}</prosody>` +
+    `<prosody rate="${pace}">${pronounceSsml(esc(words), o.say, esc)}</prosody>` +
     (style ? "</mstts:express-as>" : "") +
     "</voice></speak>";
   const tts = await speech("tts");

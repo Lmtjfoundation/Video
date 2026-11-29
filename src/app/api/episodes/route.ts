@@ -11,6 +11,8 @@ import { engineFor, ownClipEngineInfo } from "@/lib/own-video";
 import { CREDIT_COST } from "@/lib/plans";
 import { ffmpegAvailable, runCmd } from "@/lib/render";
 import { allShots, EPISODE_ASPECTS, EPISODE_LENGTHS, type EpisodeAspect, type EpisodeLength } from "@/lib/episode-studio/plan";
+import { getPackage } from "@/lib/showrunner/write";
+import { allSrShots, lengthForShots } from "@/lib/showrunner/doc";
 import { deleteEpisode, episodeDir, episodeJob, getEpisode, listEpisodes, newEpisode, STEP_LABEL, type EpisodeRecord, type FilmEngine } from "@/lib/episode-studio/run";
 
 export const dynamic = "force-dynamic";
@@ -77,7 +79,7 @@ export const GET = authed(async (_req, user) => {
   });
 });
 
-type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine };
+type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine; showrunnerId?: string };
 
 export const POST = authed(async (req, user) => {
   const b = await body<Body>(req);
@@ -110,12 +112,14 @@ export const POST = authed(async (req, user) => {
     await startJob(user.id, { kind: "film", title: r.plan?.title ?? "Episode", resume: { kind: "episode-studio", input: { id: r.id } } }, episodeJob(user.id, { id: r.id }));
     return ok({ episode: await view(r, user.id) });
   }
-  // Create.
-  const prompt = (b.prompt ?? "").trim();
-  if (prompt.length < 12) return fail("Describe the series in a sentence or two: who, where, and what goes wrong.");
+  // Create: from a premise, or from a Writers Room package (filmed as written).
+  const source = b.showrunnerId ? await getPackage(String(b.showrunnerId)) : null;
+  if (b.showrunnerId && !source) return fail("That Writers Room package wasn't found.", 404);
+  const prompt = source ? `${source.title}: ${source.logline || source.prompt}` : (b.prompt ?? "").trim();
+  if (!source && prompt.length < 12) return fail("Describe the series in a sentence or two: who, where, and what goes wrong.");
   if (prompt.length > 4000) return fail("Keep the premise under 4,000 characters.");
-  const length: EpisodeLength = b.length && b.length in EPISODE_LENGTHS ? b.length : "short";
-  const aspect: EpisodeAspect = b.aspect && (EPISODE_ASPECTS as readonly string[]).includes(b.aspect) ? b.aspect : "9:16";
+  const length: EpisodeLength = source ? lengthForShots(allSrShots(source).length) : b.length && b.length in EPISODE_LENGTHS ? b.length : "short";
+  const aspect: EpisodeAspect = source ? source.aspect : b.aspect && (EPISODE_ASPECTS as readonly string[]).includes(b.aspect) ? b.aspect : "9:16";
   const [hasGemini, hasGpu] = await Promise.all([mediaKey().then((k) => !!k, () => false), engineFor("clips").then((e) => !!e, () => false)]);
   // Gemini films in 4K when the app has its key; the GPU engine when asked for, or when there's no Gemini key.
   const engine: FilmEngine = b.engine === "own" || (!b.engine && !hasGemini) ? "own" : "gemini";
@@ -129,7 +133,7 @@ export const POST = authed(async (req, user) => {
   if (missing.length) return fail(`Episode Studio needs: ${missing.join("; ")}.`);
   const credits = cost(length, engine);
   await spendCredits(user.id, credits);
-  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine });
+  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine, source: source ?? undefined });
   await startJob(user.id, { kind: "film", title: prompt.slice(0, 60), resume: { kind: "episode-studio", input: { id: r.id } } }, episodeJob(user.id, { id: r.id }));
   return ok({ episode: await view(r, user.id) });
 });
