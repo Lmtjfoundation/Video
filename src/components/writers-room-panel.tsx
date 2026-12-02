@@ -6,6 +6,7 @@ import { api } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, Field, Select, Textarea } from "@/components/ui";
 import { allSrShots, lockedLook, shotPrompt, toMarkdown, totalSeconds, type ShowrunnerKind, type ShowrunnerPackage } from "@/lib/showrunner/doc";
+import type { EpisodeAspect } from "@/lib/episode-studio/plan";
 
 type Summary = { id: string; kind: ShowrunnerKind; title: string; logline: string; shots: number; seconds: number; aspect: string; createdAt: string };
 type Info = { packages: Summary[]; lengths: { id: string; label: string; credits: { video: number; series: number } }[]; max: number };
@@ -24,7 +25,7 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
   const [prompt, setPrompt] = useState("");
   const [kind, setKind] = useState<ShowrunnerKind>(defaultKind);
   const [length, setLength] = useState("short");
-  const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
+  const [aspect, setAspect] = useState<EpisodeAspect>("9:16");
   const [pkg, setPkg] = useState<ShowrunnerPackage | null>(null);
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState<"" | "write" | "open" | string>("");
@@ -115,9 +116,10 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
             </Select>
           </Field>
           <Field label="Frame">
-            <Select value={aspect} onChange={(e) => setAspect(e.target.value as "9:16" | "16:9")}>
+            <Select value={aspect} onChange={(e) => setAspect(e.target.value as EpisodeAspect)}>
               <option value="9:16">Vertical 9:16</option>
               <option value="16:9">Widescreen 16:9</option>
+              <option value="2.39:1">Theater · cinema 2.39:1</option>
             </Select>
           </Field>
         </div>

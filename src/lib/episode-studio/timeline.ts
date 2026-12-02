@@ -10,7 +10,7 @@ export interface TimelineItem {
   id?: string;
   text?: string;
   sub?: string;
-  style?: "series" | "title" | "card" | "next";
+  style?: "series" | "title" | "card" | "next" | "ident" | "credits";
   /** A card's way in (a shot's comes from its plan). */
   transition?: EpisodeTransition;
   start: number;
@@ -37,10 +37,26 @@ const TAIL = 0.45; // after a beat's last line, before the next beat
 const LINE_OFFSET = 0.3; // into its shot
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-export function buildTimeline(plan: EpisodePlan, voiceSeconds: Record<string, number>, maxShot: number): Timeline {
+/** Theater bookends: the studio title before the episode, the credits roll after it. */
+export const IDENT_SECONDS = 6;
+export const CREDITS_SECONDS = 22;
+export interface Bookends {
+  /** The studio name on the opening title (e.g. "VUEIO PICTURES"). */
+  ident?: string;
+  /** Roll the end credits. */
+  credits?: boolean;
+}
+
+export function buildTimeline(plan: EpisodePlan, voiceSeconds: Record<string, number>, maxShot: number, bookends: Bookends = {}): Timeline {
   let t = 0;
   let lastVoiceEnd = 0;
   const items: TimelineItem[] = [];
+  const first = plan.beats[0];
+  if (bookends.ident) {
+    items.push({ kind: "card", text: bookends.ident, sub: "presents", style: "ident", start: 0, dur: IDENT_SECONDS, beat: "Studio title", mood: first?.mood ?? "golden" });
+    t = IDENT_SECONDS;
+    lastVoiceEnd = t;
+  }
   const voices: TimelineVoice[] = [];
   const clips: Record<string, number> = {};
   for (const b of plan.beats) {
@@ -71,7 +87,13 @@ export function buildTimeline(plan: EpisodePlan, voiceSeconds: Record<string, nu
     });
     voices.push(...placed);
   }
-  return { total: r3(Math.max(t, lastVoiceEnd + TAIL)), items, voices, clips };
+  t = Math.max(t, lastVoiceEnd + TAIL);
+  if (bookends.credits) {
+    const last = plan.beats[plan.beats.length - 1];
+    items.push({ kind: "card", text: plan.title, sub: plan.series, style: "credits", transition: "dip_black", start: r3(t), dur: CREDITS_SECONDS, beat: "End credits", mood: last?.mood ?? "golden" });
+    t += CREDITS_SECONDS;
+  }
+  return { total: r3(t), items, voices, clips };
 }
 
 /**

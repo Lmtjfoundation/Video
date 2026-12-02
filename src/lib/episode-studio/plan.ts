@@ -5,8 +5,27 @@
  * server calls, so it runs in tests and in the browser.
  */
 
-export const EPISODE_ASPECTS = ["9:16", "16:9"] as const;
+export const EPISODE_ASPECTS = ["9:16", "16:9", "2.39:1"] as const;
 export type EpisodeAspect = (typeof EPISODE_ASPECTS)[number];
+
+/**
+ * Theater: a cinema release. Filmed in 16:9 and finished as 2.39:1 scope inside a 4K UHD frame (black bars above and
+ * below, as a scope film plays on any screen), with a film-print look, an opening studio title, subtitles in the bar
+ * under the picture, an end-credits roll, and 5.1 surround next to the stereo mix.
+ */
+export const isTheater = (a: EpisodeAspect) => a === "2.39:1";
+/** The shape the cameras film in: Theater is cropped to scope from widescreen. */
+export const filmAspect = (a: EpisodeAspect): "9:16" | "16:9" => (a === "9:16" ? "9:16" : "16:9");
+/** The frame the writers compose for, in words. */
+export function frameBrief(a: EpisodeAspect): string {
+  if (a === "9:16") return "vertical 9:16 (phone): compose for a tall frame, people centred, faces in the upper half";
+  if (a === "2.39:1")
+    return "cinema scope 2.39:1 (a theatrical film): compose wide like a feature film shot on anamorphic lenses, with establishing wides, over-the-shoulder coverage and close-ups; keep heads and the action inside the middle three-quarters of the frame's height, since the top and bottom are cropped";
+  return "widescreen 16:9: compose for a wide frame";
+}
+export const FRAME_LABEL: Record<EpisodeAspect, string> = { "9:16": "vertical 9:16", "16:9": "widescreen 16:9", "2.39:1": "cinema scope 2.39:1" };
+/** Added to every first-frame picture of a Theater episode, so nothing that matters falls in the cropped bands. */
+export const SCOPE_FRAMING = "Anamorphic widescreen cinema framing: heads, faces and the action sit inside the middle three-quarters of the frame's height, with nothing important near the top or bottom edge. Shallow depth of field, natural film lighting.";
 
 export const EPISODE_LENGTHS = {
   teaser: { label: "Teaser · about 30 seconds", seconds: 30, minShots: 6, maxShots: 9 },
@@ -287,7 +306,7 @@ export function nameTags(plan: EpisodePlan): Record<string, { name: string; role
 }
 
 /** The first-frame picture prompt for a shot, with each cast member's look tied to their reference image. */
-export function stillPrompt(plan: EpisodePlan, shot: Shot): string {
+export function stillPrompt(plan: EpisodePlan, shot: Shot, aspect?: EpisodeAspect): string {
   const people = shot.cast
     .map((k, i) => {
       const c = plan.cast.find((x) => x.key === k);
@@ -295,7 +314,8 @@ export function stillPrompt(plan: EpisodePlan, shot: Shot): string {
     })
     .filter(Boolean)
     .join(". ");
-  return `${shot.still}. ${people ? `${people}. Keep each person's exact face and wardrobe from their reference image. ` : ""}${plan.look}. No text, no watermark, no captions.`;
+  const scope = aspect && isTheater(aspect) ? ` ${SCOPE_FRAMING}` : "";
+  return `${shot.still}. ${people ? `${people}. Keep each person's exact face and wardrobe from their reference image. ` : ""}${plan.look}.${scope} No text, no watermark, no captions.`;
 }
 
 /** A cast member's reference portrait prompt. */

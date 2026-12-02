@@ -8,7 +8,7 @@
  * is the same words in every shot (never "same as before") and every prompt carries the same guardrails.
  * Pure: no server calls, so it runs in tests and in the browser.
  */
-import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, MOODS, voiceInfo, type EpisodeAspect, type EpisodeLength } from "../episode-studio/plan";
+import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, FRAME_LABEL, MOODS, voiceInfo, type EpisodeAspect, type EpisodeLength } from "../episode-studio/plan";
 
 export const SHOWRUNNER_KINDS = ["video", "series"] as const;
 export type ShowrunnerKind = (typeof SHOWRUNNER_KINDS)[number];
@@ -321,7 +321,7 @@ export function shotPrompt(pkg: ShowrunnerPackage, scene: SrScene, shot: SrShot)
   const loc = pkg.locations.find((l) => l.key === scene.location);
   const people = shot.cast.map((k) => pkg.characters.find((c) => c.key === k)).filter((c): c is SrCharacter => !!c);
   return [
-    `${shot.framing[0].toUpperCase()}${shot.framing.slice(1)} shot, ${shot.seconds} seconds, ${pkg.aspect === "9:16" ? "vertical 9:16" : "widescreen 16:9"}.`,
+    `${shot.framing[0].toUpperCase()}${shot.framing.slice(1)} shot, ${shot.seconds} seconds, ${FRAME_LABEL[pkg.aspect]}.`,
     loc ? `Setting: ${loc.name}, ${loc.description}. Lighting: ${loc.lighting || pkg.lighting}.` : pkg.lighting ? `Lighting: ${pkg.lighting}.` : "",
     people.length ? `Characters: ${people.map((c) => `${lockedLook(c)}.`).join(" ")}` : "No main characters in this shot; any background figures stay distant and move slowly.",
     `Opening frame: ${shot.frame}.`,

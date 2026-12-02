@@ -15,6 +15,10 @@ The spec (written by src/lib/episode-studio/run.ts):
   captions: [{start, dur, speaker | null, text}]          (already split into readable chunks)
   supers:   {shotId: {title, sub?, seconds}}               (location / time, top left)
   tags:     {shotId: {name, role}}                         (a character's first appearance)
+  theater:  {scope: 2.39}   optional: a cinema release. The picture is 2.39:1 scope inside the w x h frame (black bars
+            above and below), with a film-print look (highlight roll-off, halation, anamorphic streaks, film grain),
+            subtitles in the bar under the picture, quiet location titles, no name tags; cards of style "ident" (the
+            opening studio title) and "credits" (the end-credits roll, from `credits`: [{kind, text | left, right}]).
 Prints one progress line per item ("item k/n"), then "done". Every effect is drawn procedurally from a fixed seed, so
 a re-render (or a segment rendered on its own) comes out identical.
 """
@@ -36,10 +40,19 @@ if "--items" in sys.argv:
     a, b = sys.argv[sys.argv.index("--items") + 1].split(":")
     RANGE = (int(a), int(b))
 W, H, FPS = int(SPEC.get("w", 2160)), int(SPEC.get("h", 3840)), int(SPEC.get("fps", 24))
+THEATER = SPEC.get("theater")
+OUT_H = H  # the frame written out
+UF = min(W, H) / 1080  # sizes in the whole frame (subtitles in the bar)
+if THEATER:
+    # Everything below works on the picture: 2.39:1 scope. It's placed between black bars when written out.
+    H = int(round(W / float(THEATER.get("scope", 2.39)) / 2)) * 2
+BAR = (OUT_H - H) // 2
 WIDE = W > H
 U = min(W, H) / 1080  # type, layout and effect sizes scale with the short side
 FONTS = SPEC["fonts"]
 CINZEL, BEBAS, POP = (os.path.join(FONTS, f) for f in ("Cinzel-Variable.ttf", "BebasNeue-Regular.ttf", "Poppins-Bold.ttf"))
+# Lighter weights for subtitles and credits (the bold one stands in where a font folder doesn't have them).
+POP_R, POP_M = (os.path.join(FONTS, f) if os.path.exists(os.path.join(FONTS, f)) else POP for f in ("Poppins-Regular.ttf", "Poppins-Medium.ttf"))
 TOTAL = float(SPEC["total"])
 END = min(TOTAL, float(SPEC.get("limit") or TOTAL))
 ACCENT = tuple(int(c) for c in SPEC.get("accent", (232, 196, 112)))
@@ -48,8 +61,25 @@ items = SPEC["items"]
 frame_at = lambda s: int(round(s * FPS))
 
 
-def font(path, size):
-    return ImageFont.truetype(path, max(8, int(size)))
+def font(path, size, weight=None):
+    f = ImageFont.truetype(path, max(8, int(size)))
+    if weight:
+        try:
+            f.set_variation_by_axes([weight])
+        except Exception:
+            pass
+    return f
+
+
+def spaced_width(d, text, fnt, spacing):
+    return sum(d.textlength(ch, font=fnt) for ch in text) + spacing * max(0, len(text) - 1)
+
+
+def spaced(d, x, y, text, fnt, spacing, fill):
+    """Text with extra room between the letters (tracking), the way film titles are set."""
+    for ch in text:
+        d.text((x, y), ch, font=fnt, fill=fill)
+        x += d.textlength(ch, font=fnt) + spacing
 
 
 # ───────────── grades (float RGB 0..1) ─────────────
@@ -76,7 +106,7 @@ GRADES = {
     "romance": ((0.18, 0.10, 0.12), (1.0, 0.84, 0.76), 0.30, 1.05, 1.04, 0.01),
 }
 yy, xx = np.ogrid[:H, :W]
-VIG = (1 - 0.38 * (((xx - W / 2) / (W / 2)) ** 2 * 0.8 + ((yy - H / 2) / (H / 2)) ** 2) ** 1.3).astype(np.float32)[..., None]
+VIG = (1 - (0.28 if THEATER else 0.38) * (((xx - W / 2) / (W / 2)) ** 2 * 0.8 + ((yy - H / 2) / (H / 2)) ** 2) ** 1.3).astype(np.float32)[..., None]
 GRAIN = [cv2.resize(np.random.default_rng(i).normal(0, 1, (H // 3, W // 3)).astype(np.float32), (W, H))[..., None] for i in range(6)]
 LW, LH = W // 4, H // 4  # the low-resolution canvas most effects are drawn on, then scaled up
 
@@ -87,6 +117,26 @@ def up(x):
 
 def screen(f, layer):
     return 1 - (1 - f) * (1 - np.clip(layer, 0, 1))
+
+
+LUMA = np.array([0.299, 0.587, 0.114], np.float32)
+
+
+def film_print(f, k):
+    """Theater: how a scene looks printed on film. Highlights roll off instead of clipping, blacks sit just above zero,
+    bright lights bloom with a warm red halation and throw a thin blue anamorphic streak, and grain is heaviest in the
+    mid-tones, moving every frame."""
+    f = np.where(f > 0.75, 0.75 + 0.32 * np.tanh((f - 0.75) / 0.32), f)
+    small = cv2.resize(f, (LW, LH), interpolation=cv2.INTER_AREA)
+    lum = small @ LUMA
+    hal = cv2.GaussianBlur(np.clip((lum - 0.78) / 0.2, 0, 1), (0, 0), 5 * U / 2)
+    streak = cv2.GaussianBlur(cv2.blur(np.clip((lum - 0.92) / 0.08, 0, 1), (max(3, int(LW * 0.22)), 1)), (0, 0), 0.1, 1.2)
+    glow = hal[..., None] * np.array([0.17, 0.05, 0.016], np.float32) + streak[..., None] * np.array([0.012, 0.026, 0.065], np.float32)
+    f = f + up(glow)
+    r = np.random.default_rng(k + 7)
+    g = np.roll(GRAIN[k % len(GRAIN)], (int(r.integers(0, H)), int(r.integers(0, W))), axis=(0, 1))
+    mid = (1 - np.abs(2 * np.clip(cv2.resize(lum, (W, H), interpolation=cv2.INTER_LINEAR), 0, 1) - 1))[..., None]
+    return f * 0.975 + 0.018 + g * (0.012 + 0.026 * mid)
 
 
 # ───────────── special effects ─────────────
@@ -379,13 +429,144 @@ def nametag_layer(name, role):
     return to_arr(im)
 
 
+def theater_super_layer(text, sub=None):
+    """Theater: a quiet location title low on the left of the picture, set in spaced capitals."""
+    im = layer()
+    d = ImageDraw.Draw(im)
+    f = font(CINZEL, 50 * U, 600)
+    fs = font(POP_M, 25 * U)
+    x, y = 0.055 * W, H * 0.77
+    spaced(d, x, y, text.upper(), f, 7 * U, (240, 236, 228, 240))
+    if sub:
+        spaced(d, x + 2 * U, y + 74 * U, sub.upper(), fs, 6 * U, ACCENT + (230,))
+    return to_arr(im)
+
+
+def subtitle_bar(text):
+    """Theater: a subtitle set in the black bar under the picture, so it never covers the film."""
+    im = Image.new("RGBA", (W, BAR), (0, 0, 0, 0))
+    d = ImageDraw.Draw(im)
+    for size in (38, 33, 29):
+        f = font(POP_M, size * UF)
+        lines = wrap(text, f, W * 0.8, d)
+        if len(lines) <= 2:
+            break
+    lh = size * 1.32 * UF
+    y0 = (BAR - lh * len(lines)) / 2 - 3 * UF
+    for i, ln in enumerate(lines[:3]):
+        d.text(((W - d.textlength(ln, font=f)) / 2, y0 + i * lh), ln, font=f, fill=(238, 236, 232, 255))
+    return np.asarray(im, np.float32) / 255
+
+
 CARD_FX = {}
+
+
+def ident_frame(it, t, k):
+    """Theater: the opening studio title. A brass ring draws itself around the studio's initial, the name tracks in
+    beneath it, "presents" follows, embers drift up through it, and it fades to black."""
+    name, dur = it["text"].strip() or "VUEIO PICTURES", it["dur"]
+    im = Image.new("RGB", (W, H), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    cx, cy, R = W / 2, H * 0.36, H * 0.15
+    a = min(1, t / 1.8)
+    sweep = 360 * (1 - (1 - a) ** 3)
+    if sweep > 0.5:
+        d.arc([cx - R, cy - R, cx + R, cy + R], start=-90, end=-90 + sweep, fill=ACCENT, width=max(2, int(3 * U)))
+    ma = min(1, max(0, (t - 0.9) / 0.9))
+    if ma > 0:
+        mf = font(CINZEL, R * 1.1, 700)
+        bb = d.textbbox((0, 0), name[0], font=mf)
+        d.text((cx - (bb[0] + bb[2]) / 2, cy - (bb[1] + bb[3]) / 2), name[0], font=mf, fill=tuple(int(c * ma) for c in ACCENT))
+    na = min(1, max(0, (t - 1.5) / 1.1))
+    if na > 0:
+        tf = font(CINZEL, 50 * U, 600)
+        sp = (10 + 22 * (1 - na) ** 2) * U  # the letters close in as the name arrives
+        spaced(d, (W - spaced_width(d, name, tf, sp)) / 2, cy + R + 56 * U, name, tf, sp, tuple(int(c * na) for c in (238, 234, 226)))
+    pa = min(1, max(0, (t - 3.0) / 0.8))
+    if pa > 0:
+        pt = (it.get("sub") or "presents").upper()
+        pf = font(POP_R, 26 * U)
+        spaced(d, (W - spaced_width(d, pt, pf, 10 * U)) / 2, cy + R + 140 * U, pt, pf, 10 * U, tuple(int(c * pa) for c in (196, 192, 184)))
+    fr = np.asarray(im, np.float32) / 255
+    fr = fr + up(cv2.GaussianBlur(cv2.resize(fr, (LW, LH), interpolation=cv2.INTER_AREA), (0, 0), 4 * U)) * 0.9  # glow
+    if a < 1:  # a glint on the ring's moving end
+        th = math.radians(-90 + sweep)
+        gy, gx = np.ogrid[:LH, :LW]
+        hx, hy = (cx + R * math.cos(th)) / 4, (cy + R * math.sin(th)) / 4
+        spot = np.exp(-(((gx - hx) / (5 * U)) ** 2 + ((gy - hy) / (5 * U)) ** 2)).astype(np.float32)
+        fr = screen(fr, up(spot[..., None] * np.array([1.0, 0.85, 0.6], np.float32)))
+    key = id(it)
+    if key not in CARD_FX:
+        CARD_FX[key] = FX(["embers"], int(it["start"] * 1000) + 11, dur, [])
+    out = max(0, min(1, (dur - t) / 0.9))
+    return np.clip(CARD_FX[key].apply(fr, t, k) * out, 0, 1)
+
+
+CREDITS = {}
+
+
+def credits_roll_image():
+    """The whole credits roll drawn once, top to bottom, on black: title, characters, how it was made, the notice."""
+    if "img" in CREDITS:
+        return CREDITS["img"]
+    lines = SPEC.get("credits") or [{"kind": "title", "text": "THE END"}]
+    probe = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    F = {
+        "title": font(CINZEL, 100 * U, 700), "subtitle": font(CINZEL, 52 * U, 500), "heading": font(POP_M, 28 * U),
+        "pair": font(POP_R, 37 * U), "line": font(POP_R, 28 * U),
+    }
+    STEP = {"title": 145 * U, "subtitle": 100 * U, "heading": 90 * U, "pair": 64 * U, "line": 50 * U, "space": 56 * U}
+    hgt = int(sum(STEP.get(l.get("kind"), 44 * U) for l in lines) + 40 * U)
+    im = Image.new("RGB", (W, hgt), (0, 0, 0))
+    d = ImageDraw.Draw(im)
+    y = 0.0
+    gut = 32 * U
+    for l in lines:
+        kind = l.get("kind")
+        if kind == "title":
+            tw = probe.textlength(l["text"], font=F["title"])
+            d.text(((W - tw) / 2, y), l["text"], font=F["title"], fill=ACCENT)
+        elif kind == "subtitle":
+            tw = probe.textlength(l["text"], font=F["subtitle"])
+            d.text(((W - tw) / 2, y), l["text"], font=F["subtitle"], fill=(236, 232, 224))
+        elif kind == "heading":
+            y += 18 * U
+            tw = spaced_width(probe, l["text"], F["heading"], 10 * U)
+            spaced(d, (W - tw) / 2, y, l["text"], F["heading"], 10 * U, ACCENT)
+            y -= 18 * U
+        elif kind == "pair":
+            left, right = l.get("left", ""), l.get("right", "")
+            d.text((W / 2 - gut - probe.textlength(left, font=F["pair"]), y), left, font=F["pair"], fill=(232, 228, 220))
+            d.text((W / 2 + gut, y), right, font=F["pair"], fill=(160, 156, 150))
+        elif kind == "line":
+            tw = probe.textlength(l["text"], font=F["line"])
+            d.text(((W - tw) / 2, y), l["text"], font=F["line"], fill=(140, 136, 130))
+        y += STEP.get(kind, 44 * U)
+    CREDITS["img"] = np.asarray(im, np.uint8)
+    return CREDITS["img"]
+
+
+def credits_frame(it, t, k):
+    """Theater: the end credits roll up from below at a steady reading speed and come to rest with the last line
+    just above the middle, then fade out with the score."""
+    roll = credits_roll_image()
+    rh = roll.shape[0]
+    dur = it["dur"]
+    p = min(1.0, t / max(1.0, dur - 3.0))
+    top = H - p * (H * 0.55 + rh)
+    M = np.float32([[1, 0, 0], [0, 1, top]])
+    fr = cv2.warpAffine(roll, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0).astype(np.float32) / 255
+    return fr * max(0, min(1, t / 0.6, (dur - t) / 1.0))
 
 
 def card_frame(it, t, k):
     """Animated title cards: the title rises in, an accent line draws itself out from the centre, embers drift up
     through a slow light sweep, the subtitle fades in after the title."""
     text, sub, dur, style = it["text"], it.get("sub"), it["dur"], it.get("style", "card")
+    if style == "ident":
+        return ident_frame(it, t, k)
+    if style == "credits":
+        return credits_frame(it, t, k)
     im = Image.new("RGB", (W, H), (0, 0, 0))
     d = ImageDraw.Draw(im)
     p = min(1, t / 0.9)
@@ -462,9 +643,14 @@ def clip_frames(it, n):
     p.wait()
 
 
-CAPS = [(c["start"], c["start"] + c["dur"], caption_layer(c.get("speaker"), c["text"])) for c in SPEC.get("captions", [])]
-SUPERS = {k: (super_layer(v["title"], v.get("sub")), float(v.get("seconds", 3.0))) for k, v in SPEC.get("supers", {}).items()}
-TAGS = {k: nametag_layer(v["name"], v.get("role", "")) for k, v in SPEC.get("tags", {}).items()}
+if THEATER:  # subtitles in the bar, quiet location titles, no name tags
+    CAPS = [(c["start"], c["start"] + c["dur"], subtitle_bar(c["text"])) for c in SPEC.get("captions", [])]
+    SUPERS = {k: (theater_super_layer(v["title"], v.get("sub")), float(v.get("seconds", 3.0)) + 0.8) for k, v in SPEC.get("supers", {}).items()}
+    TAGS = {}
+else:
+    CAPS = [(c["start"], c["start"] + c["dur"], caption_layer(c.get("speaker"), c["text"])) for c in SPEC.get("captions", [])]
+    SUPERS = {k: (super_layer(v["title"], v.get("sub")), float(v.get("seconds", 3.0))) for k, v in SPEC.get("supers", {}).items()}
+    TAGS = {k: nametag_layer(v["name"], v.get("role", "")) for k, v in SPEC.get("tags", {}).items()}
 
 
 def finished_frame(f, it, lt, k):
@@ -474,12 +660,20 @@ def finished_frame(f, it, lt, k):
     f = tone(f, *g)
     if mood == "memory":  # old film: flicker and heavier grain
         f = f * (0.93 + 0.07 * np.random.default_rng(k).random())
-    f = f * VIG + GRAIN[k % len(GRAIN)] * (0.045 if mood == "memory" else 0.02)
+    if THEATER:
+        f = film_print(f, k) * VIG
+        if mood == "memory":
+            f = f + GRAIN[(k + 3) % len(GRAIN)] * 0.03
+    else:
+        f = f * VIG + GRAIN[k % len(GRAIN)] * (0.045 if mood == "memory" else 0.02)
     sid = it["id"]
     if sid in SUPERS and lt < SUPERS[sid][1]:
         lay, sec = SUPERS[sid]
-        a = min(1, lt / 0.3, (sec - lt) / 0.35)
-        f = over(f, lay, a, wipe=W * min(1, lt / 0.55) + 1)  # wipes on left to right
+        if THEATER:  # fades in and out, no wipe
+            f = over(f, lay, max(0, min(1, (lt - 0.3) / 0.7, (sec - lt) / 0.7)))
+        else:
+            a = min(1, lt / 0.3, (sec - lt) / 0.35)
+            f = over(f, lay, a, wipe=W * min(1, lt / 0.55) + 1)  # wipes on left to right
     if sid in TAGS and 0.4 <= lt < 3.4:
         a = min(1, (lt - 0.4) / 0.25, (3.4 - lt) / 0.3)
         slide = int(-60 * U * (1 - min(1, (lt - 0.4) / 0.35)) ** 2)
@@ -512,15 +706,30 @@ def effective_transition(ii):
 
 lo, hi = RANGE if RANGE else (0, len(items))
 hi = min(hi, len(items))
-cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
+cmd = ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{OUT_H}", "-r", str(FPS), "-i", "-"]
 if RANGE:  # a segment: pictures only, joined and mixed afterwards
     cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-maxrate", "45M", "-bufsize", "90M", "-pix_fmt", "yuv420p", "-an", OUT]
 else:
     cmd += ["-i", SPEC["mix"], "-map", "0:v", "-map", "1:a",
             "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.85:level=false" + (f",afade=t=out:st={END - 1.5:.2f}:d=1.5" if END < TOTAL else ""),
-            "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-maxrate", "45M", "-bufsize", "90M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k",
+            "-c:v", "libx264", "-preset", "medium", "-crf", "19", "-maxrate", "45M", "-bufsize", "90M", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "256k", "-ar", "48000",
             "-t", f"{END:.3f}", "-movflags", "+faststart", OUT]
 enc = subprocess.Popen(cmd, stdin=subprocess.PIPE)
+FRAME = np.zeros((OUT_H, W, 3), np.uint8)  # Theater: the scope picture goes between the bars of this frame
+
+
+def cinema_frame(f, t):
+    """Theater: the picture between the black bars, with the subtitle (if one is up) in the bar beneath it."""
+    FRAME[BAR:BAR + H] = (f * 255).astype(np.uint8)
+    FRAME[BAR + H:] = 0
+    for c0, c1, cl in CAPS:
+        if c0 <= t < c1:
+            a = cl[..., 3:4] * min(1, (t - c0) / 0.12, (c1 - t) / 0.12)
+            bar = FRAME[BAR + H:BAR + H + cl.shape[0]]
+            bar[:] = (bar * (1 - a) + cl[: bar.shape[0], :, :3] * 255 * a).astype(np.uint8)
+            break
+    return FRAME
+
 
 written = 0
 prev_last = last_frame_of(lo - 1) if 0 < lo < len(items) and effective_transition(lo) != "cut" else None
@@ -547,18 +756,19 @@ for ii in range(lo, hi):
             f = fx.apply(f, lt, k)
             f = finished_frame(f, it, lt, k)
         f = transition(trans, f, prev_last, lt, k)
-        for c0, c1, cl in CAPS:
-            if c0 <= t < c1:
-                f = over(f, cl, min(1, (t - c0) / 0.12, (c1 - t) / 0.12))
-                break
+        if not THEATER:
+            for c0, c1, cl in CAPS:
+                if c0 <= t < c1:
+                    f = over(f, cl, min(1, (t - c0) / 0.12, (c1 - t) / 0.12))
+                    break
         f = np.clip(f, 0, 1) * max(0, min(1, t / 0.4, (END - t) / 0.8))
-        enc.stdin.write((f * 255).astype(np.uint8).tobytes())
+        enc.stdin.write(cinema_frame(f, t).tobytes() if THEATER else (f * 255).astype(np.uint8).tobytes())
         written += 1
     if f is not None:
         prev_last = f.copy()
     print(f"item {ii + 1}/{len(items)}", flush=True)
 while not RANGE and written < frame_at(END):  # the mix runs a touch longer than the pictures: hold black
-    enc.stdin.write(np.zeros((H, W, 3), np.uint8).tobytes())
+    enc.stdin.write(np.zeros((OUT_H, W, 3), np.uint8).tobytes())
     written += 1
 enc.stdin.close()
 code = enc.wait()

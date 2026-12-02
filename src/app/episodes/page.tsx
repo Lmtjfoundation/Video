@@ -4,17 +4,18 @@ import { CheckCircle2, Clapperboard, Cpu, Download, ListVideo, RotateCcw, Trash2
 import { useApp } from "@/lib/store";
 import { api } from "@/lib/client";
 import { jobStarted } from "@/lib/jobs-client";
-import { Badge, Button, Card, CardHeader, Empty, Field, PageHeader, Select, Textarea } from "@/components/ui";
+import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { WritersRoomPanel } from "@/components/writers-room-panel";
 import type { ShowrunnerPackage } from "@/lib/showrunner/doc";
+import type { EpisodeAspect } from "@/lib/episode-studio/plan";
 
 type Frame = { id: string; image: string; done: boolean; verdict: string | null };
 type Episode = {
   id: string;
   prompt: string;
   length: string;
-  aspect: "9:16" | "16:9";
+  aspect: EpisodeAspect;
   engine: "gemini" | "own" | null;
   step: string;
   stepLabel: string;
@@ -57,7 +58,9 @@ export default function EpisodeStudio() {
   const [data, setData] = useState<Data | null>(null);
   const [prompt, setPrompt] = useState("");
   const [length, setLength] = useState("short");
-  const [aspect, setAspect] = useState<"9:16" | "16:9">("9:16");
+  const [aspect, setAspect] = useState<EpisodeAspect>("9:16");
+  const [studio, setStudio] = useState("");
+  const theater = aspect === "2.39:1";
   const [engine, setEngine] = useState<"gemini" | "own" | null>(null);
   const [busy, setBusy] = useState(false);
   const [gpu, setGpu] = useState<Gpu | undefined>(undefined);
@@ -94,7 +97,7 @@ export default function EpisodeStudio() {
   async function make() {
     setBusy(true);
     try {
-      await api("/api/episodes", { body: { action: "create", prompt, length, aspect, engine: camera } });
+      await api("/api/episodes", { body: { action: "create", prompt, length, aspect, engine: camera, ...(theater && studio.trim() ? { studio } : {}) } });
       jobStarted();
       setPrompt("");
       toast("Episode started. It keeps going if you leave this page; the jobs tray shows each step.", "success");
@@ -170,9 +173,10 @@ export default function EpisodeStudio() {
                 </Select>
               </Field>
               <Field label="Frame">
-                <Select value={aspect} onChange={(e) => setAspect(e.target.value as "9:16" | "16:9")}>
+                <Select value={aspect} onChange={(e) => setAspect(e.target.value as EpisodeAspect)}>
                   <option value="9:16">Vertical 9:16 (TikTok, Reels, Shorts)</option>
                   <option value="16:9">Widescreen 16:9 (YouTube)</option>
+                  <option value="2.39:1">Theater · cinema widescreen 2.39:1</option>
                 </Select>
               </Field>
               <Field label="Camera">
@@ -186,6 +190,16 @@ export default function EpisodeStudio() {
                 </Select>
               </Field>
             </div>
+            {theater && (
+              <div className="grid gap-3 rounded-xl border border-white/10 bg-white/[0.03] p-4 sm:grid-cols-[1fr_auto] sm:items-end">
+                <p className="text-sm text-white/70">
+                  Made like a cinema release: a 2.39:1 widescreen picture between black bars, a film-print look (soft highlights, film grain, glowing lights), your studio title at the start, subtitles under the picture instead of over it, an end-credits roll, and 5.1 surround sound next to the stereo mix.
+                </p>
+                <Field label="Studio name on the opening title">
+                  <Input value={studio} maxLength={32} placeholder="VUEIO PICTURES" onChange={(e) => setStudio(e.target.value)} />
+                </Field>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-white/50">
                 {chosen ? `4K · up to ${chosen.shots} shots · ${credits.toLocaleString()} credits (refunded if it stops)` : ""}
@@ -248,7 +262,7 @@ export default function EpisodeStudio() {
               </div>
               <div className="flex items-center gap-2">
                 <Badge tone={e.step === "done" ? "mint" : e.step === "failed" ? "red" : "sky"}>{e.stepLabel}</Badge>
-                <Badge>{e.aspect}</Badge>
+                <Badge>{e.aspect === "2.39:1" ? "Theater 2.39:1" : e.aspect}</Badge>
                 {e.engine === "gemini" && <Badge tone="sky">4K cinema camera</Badge>}
                 {e.step === "failed" && (
                   <Button size="sm" onClick={() => act("resume", e.id)}>

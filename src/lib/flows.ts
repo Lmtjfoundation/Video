@@ -174,7 +174,7 @@ export async function finish(userId: string, o: { clips: string[]; images: strin
         labels.push(`[a${i}]`);
       });
       const fc = `${chains.join(";")};${labels.join("")}amix=inputs=${ins.length}:normalize=0:duration=longest,atrim=0:${length.toFixed(2)},loudnorm=I=-14:TP=-1.5[a]`;
-      await runCmd("ffmpeg", ["-hide_banner", "-y", "-i", pic, ...ins.flatMap((f) => ["-i", f]), "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", length.toFixed(2), "-movflags", "+faststart", out], 10 * 60_000);
+      await runCmd("ffmpeg", ["-hide_banner", "-y", "-i", pic, ...ins.flatMap((f) => ["-i", f]), "-filter_complex", fc, "-map", "0:v", "-map", "[a]", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-t", length.toFixed(2), "-movflags", "+faststart", out], 10 * 60_000);
     }
     const slug = o.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "flow";
     return storeFile(userId, { name: `flow-${slug}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });

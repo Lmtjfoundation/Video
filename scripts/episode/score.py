@@ -5,7 +5,8 @@
 fx.wav:  a braam on every title card, a riser into it, a low hit and a short tail on every impact. Always made.
 pad.wav: a score drawn from each scene's mood (sustained chords, a pulse under tense scenes, a heartbeat under dread),
          only when asked for: the engine's music model (ACE-Step) is the score when it's available.
-timeline.json: {"total": s, "items": [{"kind", "start", "dur", "mood", "impacts"?: [s]}]}. 48 kHz stereo WAV out.
+timeline.json: {"total": s, "items": [{"kind", "start", "dur", "mood", "style"?, "impacts"?: [s]}]}. 48 kHz stereo WAV out.
+The pad also plays under a Theater episode's studio title and end credits (cards of style "ident" and "credits").
 """
 import json
 import sys
@@ -71,7 +72,8 @@ def hit():
 fx = np.zeros(N)
 for it in TL["items"]:
     if it["kind"] == "card":
-        put(fx, riser(), it["start"] - 1.6)
+        if it["start"] >= 1.6:  # nothing to rise out of at the very start
+            put(fx, riser(), it["start"] - 1.6)
         put(fx, braam(min(3.2, it["dur"] + 0.8)), it["start"])
     for s in it.get("impacts") or []:
         put(fx, hit(), it["start"] + float(s))
@@ -97,13 +99,14 @@ if len(sys.argv) > 3:
     }
     pad = np.zeros(N)
     for it in TL["items"]:
-        if it["kind"] != "shot":
+        # Under every shot, and under a cinema release's studio title and end credits (the score plays them out).
+        if it["kind"] != "shot" and it.get("style") not in ("ident", "credits"):
             continue
         root, iv = CHORDS.get(it.get("mood", "golden"), CHORDS["golden"])
         sec = it["dur"] + 0.6
         t = t_(sec)
         x = sum(np.sin(2 * np.pi * root * 2 ** (s / 12) * t + rng.uniform(0, 6)) * (0.5 if s > 12 else 1) for s in iv)
-        x = lp(x * (1 + 0.15 * np.sin(2 * np.pi * 0.3 * t)), 1800) * env(len(t), 0.3, 0.6) * 0.12
+        x = lp(x * (1 + 0.15 * np.sin(2 * np.pi * 0.3 * t)), 1800) * env(len(t), 0.3, 3.0 if it.get("style") == "credits" else 0.6) * 0.12
         if it.get("mood") in ("tension", "action", "night"):
             beat = 60 / 92
             k = (t % beat) < 0.08

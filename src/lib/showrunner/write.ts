@@ -3,7 +3,7 @@ import { claudeJson } from "../llm";
 import { DEFAULT_PREMIUM_MODEL } from "../plans";
 import { kvGet, kvSet } from "../repo";
 import { nowIso, uid } from "../utils";
-import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, MOODS, type EpisodeAspect, type EpisodeLength } from "../episode-studio/plan";
+import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, frameBrief, MOODS, type EpisodeAspect, type EpisodeLength } from "../episode-studio/plan";
 import { CAMERA_MOVES, FRAMINGS, normalizePackage, SHOT_SECONDS, type ShowrunnerKind, type ShowrunnerPackage } from "./doc";
 
 /**
@@ -54,7 +54,7 @@ export async function writePackage(o: { prompt: string; kind: ShowrunnerKind; le
     `User prompt: ${o.prompt.trim()}\n\n` +
     `Make: ${o.kind === "series" ? "a series, with its pilot episode written in full" : "one complete video"}.\n` +
     `Length: about ${lim.seconds} seconds of screen time, ${lim.minShots} to ${lim.maxShots} shots in all.\n` +
-    `Frame: ${o.aspect === "9:16" ? "vertical 9:16 (phone): compose for a tall frame, people centred, faces in the upper half" : "widescreen 16:9: compose for a wide frame"}.`;
+    `Frame: ${frameBrief(o.aspect)}.`;
   const raw = await claudeJson<unknown>({ system: SYSTEM, user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
   return normalizePackage(raw, { id: uid(), kind: o.kind, length: o.length, aspect: o.aspect, prompt: o.prompt.trim().slice(0, 4000), createdAt: nowIso() });
 }

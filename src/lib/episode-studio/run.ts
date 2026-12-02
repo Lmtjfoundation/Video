@@ -15,8 +15,10 @@ import { engineFor, ownAudio, ownClipEngineInfo, ownClipFile, ownClipStatus, own
 import { kvGet, kvSet, log } from "../repo";
 import { mediaDuration, runCmd } from "../render";
 import { nowIso, sleep, uid } from "../utils";
-import { allShots, LAST_RESORT_TAKE, motionPrompt, nameTags, negativeFor, normalizePlan, omniPrompt, portraitPrompt, shotMax, stillPrompt, type EpisodeAspect, type EpisodeLength, type EpisodePlan, type Shot } from "./plan";
+import { allShots, filmAspect, isTheater, LAST_RESORT_TAKE, motionPrompt, nameTags, negativeFor, normalizePlan, omniPrompt, portraitPrompt, shotMax, stillPrompt, type EpisodeAspect, type EpisodeLength, type EpisodePlan, type Shot } from "./plan";
 import { buildTimeline, captions, type Timeline } from "./timeline";
+import { creditsRoll, DEFAULT_STUDIO } from "./theater";
+import { mixGraph, muxArgs } from "./mix";
 import { writeEpisodePlan } from "./write";
 import { toEpisodeRaw, type ShowrunnerPackage } from "../showrunner/doc";
 
@@ -74,6 +76,8 @@ export interface EpisodeRecord {
   engine?: FilmEngine;
   /** A Writers Room package to film as written (the writer step is skipped). */
   source?: ShowrunnerPackage;
+  /** Theater: the studio name on the opening title. */
+  studio?: string;
   /** Shots dropped because their picture couldn't be made (e.g. a safety filter), so the episode still finishes. */
   dropped?: string[];
   mediaId?: string;
@@ -104,8 +108,8 @@ async function save(r: EpisodeRecord) {
   await kvSet(row(r.id), r);
 }
 
-export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine; source?: ShowrunnerPackage }): Promise<EpisodeRecord> {
-  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, source: o.source, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
+export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine; source?: ShowrunnerPackage; studio?: string }): Promise<EpisodeRecord> {
+  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, source: o.source, studio: isTheater(o.aspect) ? o.studio : undefined, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
   await save(r);
   const ids = (await kvGet<string[]>(INDEX)) ?? [];
   await kvSet(INDEX, [r.id, ...ids.filter((x) => x !== r.id)].slice(0, 50));
@@ -249,8 +253,8 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
       let made = false;
       for (const attempt of [0, 1]) {
         try {
-          const prompt = attempt ? `A tasteful, non-graphic cinematic scene. ${stillPrompt(plan, s).replace(/\b(blood|bloody|gun|pistol|glock|weapon|shot|wound|dead|kill\w*)\b/gi, "")}` : stillPrompt(plan, s);
-          await writePicture(f, await foundryImage({ prompt, refs, aspect: r.aspect }));
+          const prompt = attempt ? `A tasteful, non-graphic cinematic scene. ${stillPrompt(plan, s, r.aspect).replace(/\b(blood|bloody|gun|pistol|glock|weapon|shot|wound|dead|kill\w*)\b/gi, "")}` : stillPrompt(plan, s, r.aspect);
+          await writePicture(f, await foundryImage({ prompt, refs, aspect: filmAspect(r.aspect) }));
           made = true;
           break;
         } catch (e) {
@@ -285,7 +289,7 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
     }
 
     // 5 · The edit.
-    r.timeline = buildTimeline(plan, seconds, maxShot);
+    r.timeline = buildTimeline(plan, seconds, maxShot, isTheater(r.aspect) ? { ident: r.studio || DEFAULT_STUDIO, credits: true } : {});
     await save(r);
     const tl = r.timeline;
 
@@ -322,7 +326,7 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
 
     // 8 · Sound: the voices, the score (the engine's music model, or the built-in score), effects, accents, the mix.
     const mix = path.join(dir, "sound", "mix.wav");
-    if (!(await exists(mix))) await sound(r, plan, tl, dir, step);
+    if (!(await exists(mix)) || (isTheater(r.aspect) && !(await exists(path.join(dir, "sound", "mix51.wav"))))) await sound(r, plan, tl, dir, step);
 
     // 9 · The finish, in 4K: segments rendered side by side, joined, then the mix.
     const out = path.join(dir, "episode.mp4");
@@ -333,17 +337,21 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
       for (const b of plan.beats) if (b.super && b.shots?.[0]) supers[b.shots[0].id] = { ...b.super, seconds: 3.2 };
       const byId = new Map(allShots(plan).map((s) => [s.id, s]));
       const [w, h] = r.aspect === "9:16" ? [2160, 3840] : [3840, 2160];
+      const theater = isTheater(r.aspect);
       const accent = [1, 3, 5].map((k) => parseInt(plan.accent.slice(k, k + 2), 16));
       const footage = await shotFootage(r, tl, dir);
       const items = tl.items.map((it) => {
-        if (it.kind === "card") return { kind: "card", start: it.start, dur: it.dur, text: it.text, sub: it.sub, style: it.style, transition: it.transition };
+        if (it.kind === "card") return { kind: "card", start: it.start, dur: it.dur, text: it.text, sub: it.sub, style: it.style, transition: it.transition, mood: it.mood };
         const s = byId.get(it.id!);
         return { kind: "shot", id: it.id, start: it.start, dur: it.dur, mood: it.mood, clip: footage[it.id!], impacts: s?.impacts ?? [], fx: s?.fx ?? [], transition: s?.transition };
       });
-      const spec = { w, h, fps: 24, total: tl.total, fonts: FONTS, mix, accent, note: "ORIGINAL FICTION  ·  MADE WITH VUEIO", items, captions: captions(plan, tl), supers, tags };
+      const spec = {
+        w, h, fps: 24, total: tl.total, fonts: FONTS, mix, accent, note: "ORIGINAL FICTION  ·  MADE WITH VUEIO", items, captions: captions(plan, tl), supers, tags,
+        ...(theater ? { theater: { scope: 2.39 }, credits: creditsRoll(plan, { engine: r.engine, writersRoom: !!r.source }) } : {}),
+      };
       const specFile = path.join(dir, "finish.json");
       await fs.writeFile(specFile, JSON.stringify(spec));
-      await finishParallel(specFile, items, tl.total, mix, out + ".part.mp4", (k, n) => {
+      await finishParallel(specFile, items, tl.total, theater ? { stereo: mix, surround: path.join(dir, "sound", "mix51.wav") } : { stereo: mix }, out + ".part.mp4", (k, n) => {
         const p = 90 + (8 * k) / n;
         if (Math.round(p) !== r!.progress) void step("finishing", `Effects, grade, titles and captions in 4K: ${k} of ${n}…`, p);
       });
@@ -388,7 +396,7 @@ async function film(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: stri
       prompt: motionPrompt(s, c.attempts),
       negative: negativeFor(s),
       start: { bytes: still, mime: still[0] === 0xff ? "image/jpeg" : "image/png" },
-      aspect: r.aspect,
+      aspect: filmAspect(r.aspect),
       seconds: Math.min(maxSeconds, (tl.clips[id] ?? s.seconds) + 0.15),
       maxSeconds,
       steps: 26,
@@ -517,7 +525,7 @@ async function filmOmni(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: 
         const clip = await geminiClip({
           prompt: omniPrompt(s, c.attempts),
           start: { base64: still.toString("base64"), mimeType: still[0] === 0xff ? "image/jpeg" : "image/png" },
-          aspect: r.aspect,
+          aspect: filmAspect(r.aspect),
           seconds: Math.ceil((tl.clips[id] ?? s.seconds) + 0.3),
           resolution: "4k",
         });
@@ -582,7 +590,7 @@ async function shotFootage(r: EpisodeRecord, tl: Timeline, dir: string): Promise
  * The 4K finish, split into contiguous runs of items rendered side by side (as many as the server's cores and
  * memory allow), joined without re-encoding, then the mix added and loudness-normalised.
  */
-async function finishParallel(specFile: string, items: { dur: number }[], total: number, mix: string, out: string, onItem: (k: number, n: number) => void) {
+async function finishParallel(specFile: string, items: { dur: number }[], total: number, mix: { stereo: string; surround?: string }, out: string, onItem: (k: number, n: number) => void) {
   const n = items.length;
   const byCores = Math.floor(os.cpus().length / 2);
   // A 4K worker holds about 1.3 GB of frames plus two ffmpeg processes (decode and encode): measured about 2.5 GB,
@@ -615,7 +623,7 @@ async function finishParallel(specFile: string, items: { dur: number }[], total:
   await fs.writeFile(list, segs.map((f) => `file '${f.replace(/'/g, "'\\''")}'`).join("\n"));
   const video = `${out}.video.mp4`;
   await runCmd("ffmpeg", ["-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", video], 30 * 60_000);
-  await runCmd("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", mix, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.85:level=false", "-c:a", "aac", "-b:a", "256k", "-t", total.toFixed(3), "-movflags", "+faststart", out], 30 * 60_000);
+  await runCmd("ffmpeg", ["-v", "error", "-y", "-i", video, "-i", mix.stereo, ...(mix.surround ? ["-i", mix.surround] : []), ...muxArgs(!!mix.surround), "-t", total.toFixed(3), "-movflags", "+faststart", out], 30 * 60_000);
   await Promise.all([...segs, list, video].map((f) => fs.rm(f, { force: true })));
 }
 
@@ -665,15 +673,20 @@ async function sound(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: str
   bed.push(add((await exists(music)) ? music : pad, 0, (await exists(music)) ? -7 : -4, "m"));
   for (const it of fxShots) if (await exists(path.join(sd, `sfx-${it.id}.wav`))) bed.push(add(path.join(sd, `sfx-${it.id}.wav`), it.start, -10, "s"));
   const accents = add(path.join(sd, "fx.wav"), 0, -3, "x");
-  const filter = [
-    ...parts,
-    `${voices.join("")}amix=inputs=${Math.max(1, voices.length)}:normalize=0,asplit=2[vox][key]`,
-    `${bed.join("")}amix=inputs=${bed.length}:normalize=0[bed]`,
-    `[bed][key]sidechaincompress=threshold=0.03:ratio=6:attack=15:release=350[ducked]`,
-    `[vox][ducked]${accents}amix=inputs=3:normalize=0,alimiter=limit=0.9[out]`,
-  ].join(";");
+  const theater = isTheater(r.aspect);
+  const filter = mixGraph({ parts, voices, bed, accents, surround: theater });
   if (!voices.length) throw new Error("This episode has no recorded lines to mix.");
-  await runCmd("ffmpeg", ["-v", "error", "-y", ...inputs, "-filter_complex", filter, "-map", "[out]", "-t", (tl.total + 0.5).toFixed(2), "-ar", "48000", "-ac", "2", path.join(sd, "mix.part.wav")], 20 * 60_000);
+  const len = (tl.total + 0.5).toFixed(2);
+  await runCmd(
+    "ffmpeg",
+    [
+      "-v", "error", "-y", ...inputs, "-filter_complex", filter,
+      "-map", "[out]", "-t", len, "-ar", "48000", "-ac", "2", path.join(sd, "mix.part.wav"),
+      ...(theater ? ["-map", "[out51]", "-t", len, "-ar", "48000", path.join(sd, "mix51.part.wav")] : []),
+    ],
+    20 * 60_000,
+  );
+  if (theater) await fs.rename(path.join(sd, "mix51.part.wav"), path.join(sd, "mix51.wav"));
   await fs.rename(path.join(sd, "mix.part.wav"), path.join(sd, "mix.wav"));
 }
 

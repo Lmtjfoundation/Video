@@ -2,7 +2,7 @@ import "server-only";
 import { claudeJson } from "../llm";
 import { DEFAULT_PREMIUM_MODEL } from "../plans";
 import { CAMERA_MOVES } from "../showrunner/doc";
-import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, MOODS, normalizePlan, type EpisodeAspect, type EpisodeLength, type EpisodePlan } from "./plan";
+import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, frameBrief, MOODS, normalizePlan, type EpisodeAspect, type EpisodeLength, type EpisodePlan } from "./plan";
 
 /**
  * The showrunner: turns a basic prompt into a plan that films well on an image-to-video model. The rules come from
@@ -59,7 +59,7 @@ export async function writeEpisodePlan(o: { prompt: string; length: EpisodeLengt
   const user =
     `Prompt: ${o.prompt.trim()}\n\n` +
     `Length: about ${lim.seconds} seconds, ${lim.minShots} to ${lim.maxShots} shots in all.\n` +
-    `Frame: ${o.aspect === "9:16" ? "vertical 9:16 (phone): compose for a tall frame, people centred, faces in the upper half" : "widescreen 16:9: compose for a wide frame"}.`;
+    `Frame: ${frameBrief(o.aspect)}.`;
   const raw = await claudeJson<unknown>({ system: SYSTEM(o.maxShot), user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
   return normalizePlan(raw, o.length, o.maxShot);
 }

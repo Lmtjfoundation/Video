@@ -13,6 +13,7 @@ import { ffmpegAvailable, runCmd } from "@/lib/render";
 import { allShots, EPISODE_ASPECTS, EPISODE_LENGTHS, type EpisodeAspect, type EpisodeLength } from "@/lib/episode-studio/plan";
 import { getPackage } from "@/lib/showrunner/write";
 import { allSrShots, lengthForShots } from "@/lib/showrunner/doc";
+import { cleanStudio } from "@/lib/episode-studio/theater";
 import { deleteEpisode, episodeDir, episodeJob, getEpisode, listEpisodes, newEpisode, STEP_LABEL, type EpisodeRecord, type FilmEngine } from "@/lib/episode-studio/run";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export const GET = authed(async (_req, user) => {
   });
 });
 
-type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine; showrunnerId?: string };
+type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine; showrunnerId?: string; studio?: string };
 
 export const POST = authed(async (req, user) => {
   const b = await body<Body>(req);
@@ -133,7 +134,7 @@ export const POST = authed(async (req, user) => {
   if (missing.length) return fail(`Episode Studio needs: ${missing.join("; ")}.`);
   const credits = cost(length, engine);
   await spendCredits(user.id, credits);
-  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine, source: source ?? undefined });
+  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine, source: source ?? undefined, studio: cleanStudio(b.studio) });
   await startJob(user.id, { kind: "film", title: prompt.slice(0, 60), resume: { kind: "episode-studio", input: { id: r.id } } }, episodeJob(user.id, { id: r.id }));
   return ok({ episode: await view(r, user.id) });
 });
