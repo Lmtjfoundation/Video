@@ -102,7 +102,8 @@ describe("omniRequest", () => {
     expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 40, resolution: "1080p" }, ["duration", "delivery"]).response_format).toEqual({ type: "video", aspect_ratio: "16:9", resolution: "1080p" });
   });
   it("asks Google to keep a clip it hands over as a file (required for delivery by URI), and not an inline one", () => {
-    expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 5, resolution: "4k" })).toMatchObject({ store: true, response_format: { delivery: "uri" } });
+    expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 5, resolution: "4k" })).toMatchObject({ store: true, background: true, response_format: { delivery: "uri" } });
+    expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 5 }).background).toBe(false);
     expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 5 }).store).toBe(false);
     expect(omniRequest("m", { prompt: "", start, aspect: "16:9", seconds: 5, resolution: "4k" }, ["delivery"]).store).toBe(false);
   });

@@ -230,9 +230,10 @@ export function omniRequest(model: string, o: { prompt: string; start: RefImage;
     ],
     response_format: format,
     generation_config: { video_config: { task: "image_to_video" } },
-    background: false,
     // Google only hands a clip over as a file to download when it keeps it ("store=true is required when response
-    // format has video delivery set to URI"); an inline clip needn't be kept.
+    // format has video delivery set to URI"); an inline clip needn't be kept. A kept clip (1080p, 4K) takes minutes, so
+    // it's made in the background and checked on (omniClip polls), instead of one request held open that long.
+    background: format.delivery === "uri",
     store: format.delivery === "uri",
     stream: false,
   };
