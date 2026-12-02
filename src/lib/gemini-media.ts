@@ -231,7 +231,9 @@ export function omniRequest(model: string, o: { prompt: string; start: RefImage;
     response_format: format,
     generation_config: { video_config: { task: "image_to_video" } },
     background: false,
-    store: false,
+    // Google only hands a clip over as a file to download when it keeps it ("store=true is required when response
+    // format has video delivery set to URI"); an inline clip needn't be kept.
+    store: format.delivery === "uri",
     stream: false,
   };
 }
