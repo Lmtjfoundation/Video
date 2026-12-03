@@ -8,7 +8,7 @@ import { db } from "./db";
 import { startSession, getSession, type DirectorSession } from "./director";
 import { SPEECH_LANGUAGES } from "./languages";
 import { readFile, storeFile } from "./media";
-import { ownImage } from "./own-video";
+import { makeImage } from "./pictures";
 import { runCmd } from "./render";
 import { getPost, kvGet, kvSet, savePost } from "./repo";
 import { toSrt } from "./speech-text";
@@ -209,7 +209,7 @@ export async function makeThumbnail(userId: string, storyId: string): Promise<Me
   const v = post.video;
   const landscape = post.platform === "youtube";
   const look = v.ai?.look ?? storyTemplate(rec.template).look;
-  const picture = await ownImage({ prompt: `${v.thumbnail.prompt || v.scenes[0]?.visual || post.hook}. ${look}. Eye-catching thumbnail composition, one clear subject, strong contrast, space for a title. No text.`, aspect: landscape ? "16:9" : "9:16" });
+  const picture = (await makeImage({ prompt: `${v.thumbnail.prompt || v.scenes[0]?.visual || post.hook}. ${look}. Eye-catching thumbnail composition, one clear subject, strong contrast, space for a title. No text.`, aspect: landscape ? "16:9" : "9:16" })).bytes;
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "ghost-post-thumb-"));
   try {
     const [W, H] = landscape ? [1280, 720] : [1080, 1920];

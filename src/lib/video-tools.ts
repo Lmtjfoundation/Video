@@ -5,7 +5,8 @@ import path from "path";
 import { db } from "./db";
 import { claudeJson } from "./llm";
 import { readFile, storeFile } from "./media";
-import { ENGINE_CLIP_SECONDS, ownClip, ownImage, ownVideoEdit, type VideoEditTask } from "./own-video";
+import { ENGINE_CLIP_SECONDS, ownClip, ownVideoEdit, type VideoEditTask } from "./own-video";
+import type { Aspect } from "./gemini-media";
 import { CREDIT_COST } from "./plans";
 import { makeImage } from "./pictures";
 import { runCmd } from "./render";
@@ -116,13 +117,19 @@ export async function smartShot(userId: string, o: SmartShotInput, onStep?: (msg
     master = { bytes: await readFile(m), mime: m.type };
   } else {
     onStep?.("Making the master shot…");
-    master = { bytes: await ownImage({ prompt: `${plan[0].camera}. ${o.prompt}. Cinematic film still, natural light, rich detail.`, aspect: o.aspect }), mime: "image/png" };
+    // Through the app's picture maker: Vueio's engine when it can, else the backup (Azure, Gemini, Flux), so a GPU too
+    // small for the picture model doesn't stop the video.
+    const img = await makeImage({ prompt: `${plan[0].camera}. ${o.prompt}. Cinematic film still, natural light, rich detail.`, aspect: o.aspect as Aspect });
+    master = { bytes: img.bytes, mime: img.mimeType };
   }
   return tmp(async (dir) => {
     const parts: string[] = [];
     for (const [i, s] of plan.entries()) {
       onStep?.(`Shot ${i + 1} of ${plan.length}: ${s.camera.split(",")[0].toLowerCase()}…`);
-      const key = i === 0 ? master : { bytes: await ownImage({ prompt: `The same moment as picture 1, filmed from a different camera set-up: ${s.camera}. ${s.action} Keep the same people, faces, clothes, place, light and time of day.`, refs: [master], aspect: o.aspect }), mime: "image/png" };
+      const key = i === 0 ? master : await (async () => {
+        const img = await makeImage({ prompt: `The same moment as picture 1, filmed from a different camera set-up: ${s.camera}. ${s.action} Keep the same people, faces, clothes, place, light and time of day.`, refs: [{ mimeType: master.mime, base64: master.bytes.toString("base64") }], aspect: o.aspect as Aspect });
+        return { bytes: img.bytes, mime: img.mimeType };
+      })();
       const f = path.join(dir, `clip${i}.mp4`);
       await fs.writeFile(f, await ownClip({ prompt: `${s.action} Camera: ${s.camera}, ${s.move}. Cinematic, natural motion.`, start: key, aspect: o.aspect, seconds: secs }));
       parts.push(await segment(dir, i, { file: f, still: false }, secs, W, H));
