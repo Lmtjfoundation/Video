@@ -41,6 +41,7 @@ export interface RenderInput {
 
 const TITLE_SECONDS = 2.5;
 const engineScript = () => path.join(process.cwd(), "scripts", "movie-motion", "engine.py");
+const sfxScript = () => path.join(process.cwd(), "scripts", "movie-motion", "sfx.py");
 const python = () => process.env.MOVIE_PYTHON || "python3";
 
 /** Whether this server can run the motion engine (Python with OpenCV, NumPy and Pillow). */
@@ -103,6 +104,33 @@ export async function scenePicture(
     }
   }
   return null;
+}
+
+/** How loud the effects' track sits in the mix (before the master chain and loudness). */
+const EFFECTS_LEVEL = 0.7;
+/**
+ * The last step before AAC in a film with effects: peaks held to -2.5 dBTP by a limiter run at 4x the sample rate, so
+ * it sees the peaks between samples. A gunshot's crack comes out of the encoder up to 2-3 dB hotter than it goes in;
+ * with this (and the encoder's noise substitution off) the finished film stays under -1 dBTP, the ceiling streaming
+ * platforms ask for, instead of clipping on the shots.
+ */
+const PEAK_GUARD = "aresample=192000,alimiter=limit=0.75:attack=1:release=40:level=false,aresample=48000";
+
+/**
+ * The sounds of a film's effects (gunshots, blasts, thunder, fire, sparks, hits, blood), built by sfx.py from the
+ * cues the engine wrote: a track as long as the film, or null when the film has no effects with a sound. A problem
+ * here never stops the film; it just goes out without them.
+ */
+export async function effectSounds(cuesFile: string, seconds: number, out: string): Promise<string | null> {
+  const cues: unknown = await fs.readFile(cuesFile, "utf8").then((t) => JSON.parse(t)).catch(() => null);
+  if (!Array.isArray(cues) || !cues.length) return null;
+  try {
+    await runCmd(python(), [sfxScript(), cuesFile, seconds.toFixed(2), out], 10 * 60_000);
+    return out;
+  } catch (e) {
+    console.warn(`[movie] effect sounds skipped: ${e instanceof Error ? e.message : String(e)}`);
+    return null;
+  }
 }
 
 /** The closest scene with a picture (the one before it first), or -1 when none has one. */
@@ -188,17 +216,20 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
     await fs.writeFile(path.join(dir, "film.json"), JSON.stringify(spec));
     say(`Animating ${plan.scenes.length} scenes (about ${Math.ceil((total * 30 * 0.3) / 60)} min). You can close the app.`);
     const silent = path.join(dir, "silent.mp4");
+    const cues = path.join(dir, "cues.json"); // when each gunshot, blast or thunderclap happens, for the sound
     const specJson = JSON.stringify(spec);
     const renderedFor = path.join(dir, "silent.spec.json");
     // The finished animation is reused only if it was made from this exact film.
     if (!(await exists(silent)) || !(await exists(renderedFor)) || (await fs.readFile(renderedFor, "utf8")) !== specJson) {
-      await runCmd(python(), [engineScript(), path.join(dir, "film.json"), `${silent}.part.mp4`], Math.max(20 * 60_000, total * 30 * 2000));
+      await runCmd(python(), [engineScript(), path.join(dir, "film.json"), `${silent}.part.mp4`, cues], Math.max(20 * 60_000, total * 30 * 2000));
       await fs.rename(`${silent}.part.mp4`, silent);
       await writeDone(renderedFor, specJson);
     }
 
-    // 4. Sound: voices at their scene's start, over the score (or a drone bed), loudness to -14 LUFS.
+    // 4. Sound: voices at their scene's start, over the score (or a drone bed), the effects' sounds on their frames,
+    // loudness to -14 LUFS.
     say("Mixing the sound…");
+    const effectsTrack = await effectSounds(cues, total, path.join(dir, "sfx.wav"));
     const args: string[] = ["-y"];
     const parts: string[] = [];
     let n = 0;
@@ -227,14 +258,22 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
       at += seconds[i];
     }
     if (voiced.length) {
-      parts.push(`${voiced.join("")}amix=inputs=${voiced.length}:normalize=0,asplit=2[vkey][voice]`, `[bed]aresample=48000[bed48]`, `[vkey]apad[vkeyp]`, `[bed48][vkeyp]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[ducked]`, `[ducked][voice]amix=inputs=2:normalize=0:duration=first[mix]`);
-    } else parts.push("[bed]anull[mix]");
+      parts.push(`${voiced.join("")}amix=inputs=${voiced.length}:normalize=0,asplit=2[vkey][voice]`, `[bed]aresample=48000[bed48]`, `[vkey]apad[vkeyp]`, `[bed48][vkeyp]sidechaincompress=threshold=0.05:ratio=6:attack=20:release=400[ducked]`, `[ducked][voice]amix=inputs=2:normalize=0:duration=first[pre]`);
+    } else parts.push("[bed]anull[pre]");
+    if (effectsTrack) {
+      // Gunshots, blasts and thunder sit over the score and voices, not under them: they aren't ducked.
+      args.push("-i", effectsTrack);
+      parts.push(`[${n++}:a]aresample=48000,volume=${EFFECTS_LEVEL}[fx]`, `[pre]aresample=48000[pre48]`, `[pre48][fx]amix=inputs=2:normalize=0:duration=first[mix]`);
+    } else parts.push("[pre]anull[mix]");
     const raw = path.join(dir, "mix.wav");
     parts.push(`[mix]${MASTER_CHAIN}[master]`);
     await runCmd("ffmpeg", [...args, "-filter_complex", parts.join(";"), "-map", "[master]", "-ar", "48000", "-t", total.toFixed(2), raw], 10 * 60_000);
     // Two-pass loudness: measure, then set it to -14 LUFS exactly (one pass undershoots on short films).
     const audio = path.join(dir, "mix.m4a");
-    await runCmd("ffmpeg", ["-y", "-i", raw, "-af", await loudnessFilter(raw), "-ar", "48000", "-c:a", "aac", "-b:a", "192k", audio], 10 * 60_000);
+    // Noise substitution (PNS) is for low bitrates: at 192 kb/s it only swaps real noise (a crack, crackle, rain) for
+    // made-up noise, whose peaks land anywhere.
+    const loud = await loudnessFilter(raw);
+    await runCmd("ffmpeg", ["-y", "-i", raw, "-af", effectsTrack ? `${loud},${PEAK_GUARD}` : loud, "-ar", "48000", "-c:a", "aac", "-aac_pns", "0", "-b:a", "192k", audio], 10 * 60_000);
     const out = path.join(dir, "movie.mp4");
     await runCmd("ffmpeg", ["-y", "-i", silent, "-i", audio, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "copy", "-shortest", "-movflags", "+faststart", out], 10 * 60_000);
 

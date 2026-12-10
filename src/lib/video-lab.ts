@@ -1,6 +1,6 @@
 import "server-only";
 import { claudeJson } from "./llm";
-import { EFFECTS, GRADES, MOVES, sceneFrom, type Grade, type MoviePlan, type MovieScene } from "./movie-maker";
+import { EFFECTS, GORE_EFFECTS, GRADES, MOVES, sceneFrom, vfxFor, type Grade, type MoviePlan, type MovieScene } from "./movie-maker";
 
 /**
  * Video Lab: an idea becomes a filmed video without a GPU. The AI writes a shot list (picture, narration, camera move
@@ -23,6 +23,8 @@ export const LAB_STYLES = {
   classic: { label: "Black & white", grade: "noir", look: "black and white film photograph, high contrast, film grain" },
 } as const satisfies Record<string, { label: string; grade: Grade; look: string }>;
 export type LabStyle = keyof typeof LAB_STYLES;
+/** Films in these styles are labelled fiction (and may show blood); documentaries and ads are not. */
+export const labFiction = (style: LabStyle) => style !== "documentary" && style !== "ad";
 
 export interface LabInput {
   idea: string;
@@ -41,6 +43,8 @@ export async function labPlan(o: LabInput & { seconds?: number; shotSeconds?: nu
   const shots = Math.max(3, Math.round(total / SHOT_SECONDS));
   const style = LAB_STYLES[o.style] ?? LAB_STYLES.cinematic;
   const cast = (o.cast ?? []).filter(Boolean).slice(0, 3);
+  const fiction = labFiction(o.style in LAB_STYLES ? o.style : "cinematic");
+  const effects = EFFECTS.filter((e) => fiction || !GORE_EFFECTS.includes(e));
   const r = await write<{ title?: string; caption?: string; scenes?: Partial<MovieScene>[] }>({
     system: "You are a film director and editor. You plan short videos shot by shot. Answer with JSON only.",
     user: [
@@ -52,8 +56,9 @@ export async function labPlan(o: LabInput & { seconds?: number; shotSeconds?: nu
       "Each shot: narration (what the voice says over it, 8-14 words, or empty for a silent beat), visual (one vivid picture to paint: who, where, light, framing; no text in the picture), onScreen (0-4 words of title text, usually empty), move (one of: " +
         MOVES.join(", ") +
         "), effects (0-2 of: " +
-        EFFECTS.join(", ") +
-        "), seconds (${Math.max(3, SHOT_SECONDS - 3)}-${Math.min(20, SHOT_SECONDS + 4)}).",
+        effects.join(", ") +
+        `), seconds (${Math.max(3, SHOT_SECONDS - 3)}-${Math.min(20, SHOT_SECONDS + 4)}).`,
+      `Use ${["gunfire", "explosion", "fire", "smoke", "sparks", "lightning", "impact", ...(fiction ? ["blood", "blood_drip"] : [])].join(", ")} only in shots where that action happens on screen, and say it in the visual.`,
       "Hook in the first shot, build, and land a strong last line. Vary framing and moves.",
       'JSON: {"title": "...", "caption": "a social caption with 3 hashtags", "scenes": [{"narration": "", "visual": "", "onScreen": "", "move": "", "effects": [], "seconds": 5}]}',
     ]
@@ -62,7 +67,12 @@ export async function labPlan(o: LabInput & { seconds?: number; shotSeconds?: nu
     maxTokens: Math.min(16000, 1500 + shots * 220),
     temperature: 0.8,
   });
-  const scenes = (r.scenes ?? []).slice(0, Math.max(shots + 2, 3)).map((s, i) => sceneFrom(s, i));
+  // A shot whose picture shows a shootout, a blast or a fire gets those effects (and their sound) even if the
+  // planner left them off.
+  const scenes = (r.scenes ?? [])
+    .slice(0, Math.max(shots + 2, 3))
+    .map((s, i) => sceneFrom(s, i))
+    .map((s) => ({ ...s, effects: [...new Set([...s.effects, ...vfxFor(s)])].filter((e) => fiction || !GORE_EFFECTS.includes(e)).slice(0, 4) }));
   if (!scenes.length) throw new Error("The AI didn't write any shots. Try describing the video in a bit more detail.");
   return { title: String(r.title ?? "").slice(0, 120) || o.idea.slice(0, 60), look: style.look, voice: "", music: "", caption: String(r.caption ?? "").slice(0, 2000), scenes };
 }

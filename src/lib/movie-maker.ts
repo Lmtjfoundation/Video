@@ -23,8 +23,14 @@ export const MOVE_LABELS: Record<Move, string> = {
   static: "Static",
 };
 
-export const EFFECTS = ["fog", "dust", "beam", "frost", "flicker", "shake", "quake", "rain", "shatter", "bubbles", "ghost", "salt", "steam", "embers", "glow", "whip_in", "flash_in", "leak_in"] as const;
+export const EFFECTS = [
+  "fog", "dust", "beam", "frost", "flicker", "shake", "quake", "rain", "shatter", "bubbles", "ghost", "salt", "steam", "embers", "glow", "whip_in", "flash_in", "leak_in",
+  // The big effects (scripts/movie-motion/vfx.py), each with its own sound (sfx.py).
+  "gunfire", "explosion", "fire", "smoke", "sparks", "lightning", "impact", "blood", "blood_drip",
+] as const;
 export type Effect = (typeof EFFECTS)[number];
+/** Effects that show blood: only in films labelled fiction, never in a documentary or an ad. */
+export const GORE_EFFECTS: readonly Effect[] = ["blood", "blood_drip"];
 export const EFFECT_LABELS: Record<Effect, string> = {
   fog: "Fog",
   dust: "Dust",
@@ -39,11 +45,20 @@ export const EFFECT_LABELS: Record<Effect, string> = {
   ghost: "Ghost mist",
   salt: "Falling salt",
   steam: "Steam",
-  embers: "Sparks",
+  embers: "Embers",
   glow: "Glow",
   whip_in: "Whip-pan in",
   flash_in: "Flash in",
   leak_in: "Light leak in",
+  gunfire: "Gunfire",
+  explosion: "Explosion",
+  fire: "Fire",
+  smoke: "Smoke",
+  sparks: "Spark shower",
+  lightning: "Lightning",
+  impact: "Impact hit",
+  blood: "Blood splatter (fiction)",
+  blood_drip: "Blood drips (fiction)",
 };
 
 export const FRAMES = ["letterbox", "full", "open"] as const;
@@ -104,6 +119,26 @@ export function moveFor(edit: string): Move {
   return rules.find(([r]) => r.test(e))?.[1] ?? "push_in";
 }
 
+/**
+ * The big effects a shot calls for, from what it shows and sounds like (its picture, edit and sound notes), never its
+ * narration: "sales exploded" or "we had a blast" stay calm. Blood is listed here too; filmSpec keeps it to fiction.
+ */
+export function vfxFor(s: { visual: string; edit: string; sfx: string }): Effect[] {
+  const shown = `${s.visual} ${s.edit} ${s.sfx}`.toLowerCase();
+  const rules: [RegExp, Effect][] = [
+    [/\bexplo(?:de|des|ded|ding|sion|sions)\b|grenade|detonat|fireball|\bcar bomb|\bbomb (?:goes|went) off/, "explosion"],
+    [/gunfire|gun ?shots?\b|shoot-?out|\bopens? fire\b|opened fire|muzzle flash|firefight|shots? (?:ring|rang|fired|crack)|bullets? (?:fly|flying|hit|whiz|tear)|fires? (?:a|the|his|her|their) (?:gun|pistol|rifle|weapon)/, "gunfire"],
+    [/blood (?:drips|dripping|runs down|running down|trickles|trickling|streams)|dripping (?:with )?blood/, "blood_drip"],
+    [/\bblood(?:y|ied|stained|-stained)?\b(?! (?:orange|moon|type|test|drive|bank|donation|pressure|sugar|lines?|brothers?|relatives?|feud))|\bbleed(?:s|ing)?\b(?! edge)|\bgash(?:ed|es)?\b|\bstab(?:s|bed|bing)?\b/, "blood"],
+    [/\bon fire\b|in flames|(?<!fan(?:s|ning)? the )\bflames\b|\bblaze\b(?! a trail)|\binferno\b|engulfed|burning (?:building|car|house|room|wreck)|wildfire|house fire/, "fire"],
+    [/lightning(?![- ](?:fast|quick|speed|round))|thunderstorm|thunder ?(?:clap|cracks|rolls|rumbles|booms)/, "lightning"],
+    [/(?<!packs? a )\bpunch(?:es|ed)?\b(?! ?line)|\bkick(?:s|ed)?\b(?! off| back)|uppercut|slams? into|\btackle[sd]?\b|headbutt/, "impact"],
+    [/shower of sparks|sparks? (?:shower|spray|rain|burst|fly from)|welding|angle grinder|ricochet/, "sparks"],
+    [/thick smoke|black smoke|billowing smoke|smoke (?:fills|billows|rises|pours|curls)|smou?lder|smoke-filled|smoky room/, "smoke"],
+  ];
+  return rules.filter(([r]) => r.test(shown)).map(([, fx]) => fx);
+}
+
 /** Effects a scene's words suggest, most important first, at most three so the shot stays readable. */
 export function effectsFor(s: { visual: string; edit: string; sfx: string; narration: string }): Effect[] {
   const all = `${s.visual} ${s.edit} ${s.sfx} ${s.narration}`.toLowerCase();
@@ -125,9 +160,10 @@ export function effectsFor(s: { visual: string; edit: string; sfx: string; narra
     [/dust/, "dust"],
     [/glow/, "glow"],
   ];
-  const out: Effect[] = [];
+  const out: Effect[] = vfxFor(s);
   for (const [r, fx] of rules) if (r.test(all) && !out.includes(fx)) out.push(fx);
-  const picked = out.slice(0, 3);
+  // Flames and gunfire bring their own embers and sparks; thick smoke its own haze.
+  const picked = out.filter((fx) => !(fx === "embers" && (out.includes("fire") || out.includes("gunfire"))) && !(fx === "fog" && out.includes("smoke"))).slice(0, 3);
   if (/whip/.test(edit)) picked.push("whip_in");
   return picked;
 }
@@ -223,7 +259,11 @@ export function filmSpec(o: { scenes: (MovieScene & { image: string; seconds: nu
     image: s.image,
     dur: s.seconds,
     move: s.move,
-    effects: [...s.effects, ...(s.frame === "letterbox" ? ["bars"] : s.frame === "open" ? ["bars_open"] : []), ...(i > 0 && !s.effects.some((e) => e.endsWith("_in")) && i % 4 === 0 ? ["leak_in"] : [])],
+    effects: [
+      ...s.effects.filter((e) => o.fiction || !GORE_EFFECTS.includes(e)), // blood only in fiction
+      ...(s.frame === "letterbox" ? ["bars"] : s.frame === "open" ? ["bars_open"] : []),
+      ...(i > 0 && !s.effects.some((e) => e.endsWith("_in")) && i % 4 === 0 ? ["leak_in"] : []),
+    ],
     ...(s.onScreen ? { title: s.onScreen, title_style: s.titleStyle } : {}),
     ...(dialogueCaption(s) ? { caption: dialogueCaption(s) } : {}),
   }));

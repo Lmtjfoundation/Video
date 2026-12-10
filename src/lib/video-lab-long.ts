@@ -6,7 +6,7 @@ import { getCharacters } from "./characters";
 import { wasInterrupted, type JobFn } from "./jobs";
 import type { MoviePlan } from "./movie-maker";
 import { movieWorkDir, renderChaptered, type RenderInput } from "./movie-maker-render";
-import { chapterPlan, labGrade, labOutline, type LongJobInput, type LongOutline } from "./video-lab";
+import { chapterPlan, labFiction, labGrade, labOutline, type LongJobInput, type LongOutline } from "./video-lab";
 import { batchReady, runBatch, type BatchAsk } from "./azure-batch";
 import type { claudeJson } from "./llm";
 
@@ -86,7 +86,7 @@ export function longVideoJob(userId: string, input: LongJobInput): JobFn {
         voice: input.voice,
         musicMediaId: input.musicMediaId,
         endCard: i === plans.length - 1 ? "The End" : "",
-        fiction: input.style !== "documentary" && input.style !== "ad",
+        fiction: labFiction(input.style),
       }));
       const rec = await renderChaptered(userId, outline.title, chapters, say, path.join(dir, "film"));
       const h = Math.floor(rec.seconds / 3600);

@@ -2,20 +2,22 @@
 """
 Ghost Post motion engine: turns still pictures into movie-style shots on a CPU.
 
-  python engine.py film.json out.mp4
+  python engine.py film.json out.mp4 [cues.json]
 
 film.json: {"w":1080,"h":1920,"fps":30,"grade":"cadmium_purple","fiction":true,"scenes":[{
    "image": "scene.png", "dur": 4.0,
    "move": "push_in|pull_back|tilt_up|crane_down|dolly|circle|track|crash_zoom|handheld|static",
    "effects": ["fog","dust","beam","frost","flicker","shake","quake","rain","shatter","bubbles","ghost","wounds",
-               "salt","steam","embers","glow","whip_in","flash_in","leak_in","bars","bars_open"],
+               "salt","steam","embers","glow","whip_in","flash_in","leak_in","bars","bars_open",
+               "blood","blood_drip","gunfire","explosion","fire","smoke","sparks","lightning","impact"],
    "title": "Midnight deadline.", "title_style": "slam|type|whisper", "caption": "K-Von: \"...\"",
    "focus": [0.5, 0.45]   # where effects like shatter/steam/ghost centre (fractions of the frame)
  }]}
 
 Each shot gets a real 2.5D camera move: a depth map (Depth-Anything-V2-Small) separates near from far, so the
 foreground slides over the background as the camera moves. Effects, colour grade, grain, gate weave, vignette,
-cinema bars and kinetic titles are drawn on every frame, and the frames go straight into ffmpeg.
+cinema bars and kinetic titles are drawn on every frame, and the frames go straight into ffmpeg. The big effects
+(blood, gunfire, explosions, fire, smoke, sparks, lightning, impacts) live in vfx.py; blood only in fiction films.
 """
 import json
 import math
@@ -26,6 +28,9 @@ import sys
 import cv2
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import vfx  # noqa: E402  (next to this file)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 FONTS = os.path.join(ROOT, "assets", "fonts")
@@ -235,8 +240,9 @@ def encoder(path, W, H, FPS, fast=False):
     )
 
 
-def render(film, out):
-    """Render the film to `out`. With "split": true, `out` is a file prefix and each scene group ("group", default the
+def render(film, out, cues_path=None):
+    """Render the film to `out`; with `cues_path`, also write there when each effect's sound happens (for sfx.py).
+    With "split": true, `out` is a file prefix and each scene group ("group", default the
     scene's index) goes to its own file, <out><group:03d>.mp4: a video maker can then put its own captions on each."""
     W, H, FPS = film.get("w", 1080), film.get("h", 1920), film.get("fps", 30)
     gname = film.get("grade", "cadmium_purple")
@@ -257,6 +263,7 @@ def render(film, out):
         fd.text((44, 40), "FICTION", font=ImageFont.truetype(os.path.join(FONTS, "Poppins-Bold.ttf"), 30), fill=(255, 255, 255, 120))
         fiction = np.asarray(fiction, np.float32) / 255.0
     frame_no = 0
+    cues = []  # the sounds of the effects, in seconds from the start of the film, for sfx.py
     for si, sc in enumerate(film["scenes"]):
         fx = set(sc.get("effects", []))
         if split and sc.get("group", si) != group:
@@ -272,13 +279,24 @@ def render(film, out):
             src = cover(src, Sw, Sh).astype(np.float32) / 255.0
             dep = depth_of(sc["image"], os.path.splitext(sc["image"])[0] + ".depth.png")
             dep = cv2.GaussianBlur(cover(dep, Sw, Sh).astype(np.float32), (0, 0), 6)
+            real_depth = os.path.exists(os.path.splitext(sc["image"])[0] + ".depth.png")
         else:
             src = np.zeros((Sh, Sw, 3), np.float32)
             dep = np.zeros((Sh, Sw), np.float32)
+            real_depth = False
         title = text_layer(W, H, sc["title"], sc.get("title_style", "slam"), "title") if sc.get("title") else None
         title = np.asarray(title, np.float32) / 255.0 if title is not None else None
         cap = np.asarray(text_layer(W, H, sc["caption"], "", "caption"), np.float32) / 255.0 if sc.get("caption") else None
         fcx, fcy = sc.get("focus", [0.5, 0.45])
+        big = fx & set(vfx.NAMES)
+        if not film.get("fiction"):
+            big -= set(vfx.GORE)
+        vx = vfx.SceneVFX(big, W, H, sc["dur"], FPS, (fcx, fcy), si, fiction=bool(film.get("fiction"))) if big else None
+        if vx is not None:
+            start = frame_no / FPS
+            cues += [dict(c, t=round(c["t"] + start, 4)) for c in vx.cues()]
+        if "fire" in big:
+            fx.add("embers")  # flames throw embers
         parts = {k: Particles(c, W, H, si * 7 + j, k) for j, (k, c) in enumerate((("dust", 160), ("salt", 140), ("rain", 220), ("bubbles", 60), ("embers", 70))) if k in fx or (k == "dust" and "beam" in fx)}
         crack = crack_layer(W, H, int(W * fcx), int(H * fcy), si) if "shatter" in fx else None
         rng = np.random.default_rng(1000 + si)
@@ -288,6 +306,8 @@ def render(film, out):
             u = k / max(1, n - 1)
             t = k / FPS
             z, tx, ty, par = camera(sc.get("move", "push_in"), u, walk[k])
+            if vx is not None:
+                z *= vx.zoom(t)  # punch-in on hits and blasts
             # 2.5D camera: output pixel -> source pixel, near things (depth ~1) shift more than far ones.
             cx, cy = Sw / 2 + tx * W, Sh / 2 + ty * H
             cx, cy, z = float(cx), float(cy), float(z)
@@ -298,6 +318,8 @@ def render(film, out):
             mx = bx - par * W * d * (0.6 * drift + (tx * 6))
             my = by - par * H * 0.35 * d * (z - 1.0) * 6 - par * H * d * ty * 4
             f = cv2.remap(src, mx.astype(np.float32), my.astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+            if vx is not None:
+                f = vx.warp(f, t)  # shockwaves, heat haze
             # Effects
             if "fog" in fx or "steam" in fx or "ghost" in fx:
                 fog = 0.55 * fogs[0].sample(t * 22, t * 6) + 0.45 * fogs[1].sample(-t * 15, t * 3)
@@ -345,14 +367,23 @@ def render(film, out):
                 f = f * flick[k]
             if "glow" in fx:
                 f = f + cv2.GaussianBlur(np.clip(f - 0.6, 0, 1), (0, 0), 24) * 0.9
+            if vx is not None:  # smoke, flames, fireballs, muzzle flashes, lightning and the light they throw
+                f = vx.light(f, t, (d + 0.5) if real_depth else None)
             # Finish: grade, shake, weave, vignette, grain
             f = grade(np.clip(f, 0, 1), gname)
+            ox = oy = 0.0
             if "shake" in fx or "quake" in fx:
                 amp = 26 if "quake" in fx else 9
                 ox, oy = rng.normal(0, amp), rng.normal(0, amp)
-                f = cv2.warpAffine(f, np.float32([[1, 0, ox], [0, 1, oy]]), (W, H), borderMode=cv2.BORDER_REFLECT)
             elif frame_no % 2 == 0 and not clean:
-                f = cv2.warpAffine(f, np.float32([[1, 0, rng.normal(0, 0.6)], [0, 1, rng.normal(0, 0.6)]]), (W, H), borderMode=cv2.BORDER_REFLECT)
+                ox, oy = rng.normal(0, 0.6), rng.normal(0, 0.6)
+            if vx is not None:  # the jolt of shots, hits and blasts
+                jx, jy = vx.shake(t)
+                ox, oy = ox + jx, oy + jy
+            if ox or oy:
+                f = cv2.warpAffine(f, np.float32([[1, 0, ox], [0, 1, oy]]), (W, H), borderMode=cv2.BORDER_REFLECT)
+            if vx is not None:  # on the lens: blood, flashes, a red pulse, a colour split
+                f = vx.lens(f, t)
             # "clean": a sharp picture for films that add their own grade and grain afterwards.
             f = f if clean else f * vign + grains[frame_no % len(grains)] * 0.035
             # Transitions in
@@ -400,7 +431,11 @@ def render(film, out):
     if enc is not None:
         enc.stdin.close()
         enc.wait()
+    if cues_path:  # where the film's sound mix finds the effects' sounds
+        with open(cues_path + ".part", "w") as fh:
+            json.dump(cues, fh)
+        os.replace(cues_path + ".part", cues_path)
 
 
 if __name__ == "__main__":
-    render(json.load(open(sys.argv[1])), sys.argv[2])
+    render(json.load(open(sys.argv[1])), sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
