@@ -16,7 +16,7 @@ import { lengthAllowed, MAX_VEO_SCENES, MOVIE_LENGTHS, MOVIE_SHAPE, movieEstimat
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 
 type CharacterWithUrl = Character & { imageUrl: string };
-type Library = { characters: CharacterWithUrl[]; looks: string[]; lookGroups?: { label: string; looks: string[] }[]; ready: boolean; replicate?: boolean; ownClips?: boolean };
+type Library = { characters: CharacterWithUrl[]; looks: string[]; lookGroups?: { label: string; looks: string[] }[]; ready: boolean; replicate?: boolean; ownClips?: boolean; kling?: boolean };
 
 /** The art styles, grouped (Realistic people, Graphics, Animated), plus any extra looks in use. */
 function LookOptions({ lib, extra = [] }: { lib: Library | null; extra?: string[] }) {
@@ -257,11 +257,12 @@ function MovieCard({ lib, admin, creditsLeft }: { lib: Library | null; admin: bo
   const [length, setLength] = useState<MovieLength>("s60");
   const [veo, setVeo] = useState(3);
   const [engine, setEngine] = useState<AnimationEngine>("veo");
-  // Vueio's own engine is the default once it's connected.
+  // Cinematic Ultra (Kling on Azure) is the default once it's connected, else Vueio's own engine.
   useEffect(() => {
-    if (lib?.ownClips) setEngine((e) => (e === "veo" ? "own" : e));
-  }, [lib?.ownClips]);
-  const engineName = engine === "seedance" ? "Vueio Cinematic Pro" : engine === "wan" ? "Vueio Lite" : engine === "own" ? "Vueio engine" : "Vueio Cinematic";
+    if (lib?.kling) setEngine((e) => (e === "veo" || e === "own" ? "kling" : e));
+    else if (lib?.ownClips) setEngine((e) => (e === "veo" ? "own" : e));
+  }, [lib?.kling, lib?.ownClips]);
+  const engineName = engine === "seedance" ? "Vueio Cinematic Pro" : engine === "wan" ? "Vueio Lite" : engine === "own" ? "Vueio engine" : engine === "kling" ? "Vueio Cinematic Ultra" : "Vueio Cinematic";
   const [renderNow, setRenderNow] = useState(true);
   const [voiceover, setVoiceover] = useState(true);
   const settings = useApp((s) => s.status?.settings);
@@ -405,8 +406,9 @@ function MovieCard({ lib, admin, creditsLeft }: { lib: Library | null; admin: bo
             </p>
           ) : (
           <>
-          <Field label="Animate with" hint={engine === "own" ? "Vueio's own video model: it starts itself when needed (the first clip can take a few extra minutes)" : !lib?.replicate ? "Cinematic Pro and Lite switch on when the admin connects them (Admin → Integrations → Replicate)" : engine === "wan" ? "The lowest cost: about 5 seconds of motion a scene" : engine === "seedance" ? "The richest motion, at about twice the Cinematic price" : "Strong motion, lighting and sound"}>
+          <Field label="Animate with" hint={engine === "kling" ? "Film-quality motion: natural acting, faces, hands and camera work (about 2–5 minutes a clip)" : engine === "own" ? "Vueio's own video model: it starts itself when needed (the first clip can take a few extra minutes)" : !lib?.replicate ? "Cinematic Pro and Lite switch on when the admin connects them (Admin → Integrations → Replicate)" : engine === "wan" ? "The lowest cost: about 5 seconds of motion a scene" : engine === "seedance" ? "The richest motion, at about twice the Cinematic price" : "Strong motion, lighting and sound"}>
             <Select value={engine} onChange={(e) => setEngine(e.target.value as AnimationEngine)}>
+              {lib?.kling && <option value="kling">Vueio Cinematic Ultra · {CREDIT_COST.klingSecond} credits a second</option>}
               {lib?.ownClips && <option value="own">Vueio engine · {CREDIT_COST.ownSecond} credits a second</option>}
               <option value="veo">Vueio Cinematic · {CREDIT_COST.veoSecond} credits a second</option>
               <option value="seedance" disabled={!lib?.replicate}>Vueio Cinematic Pro · {CREDIT_COST.seedanceSecond} credits a second{lib?.replicate ? "" : " (not connected)"}</option>
@@ -443,7 +445,7 @@ function MovieCard({ lib, admin, creditsLeft }: { lib: Library | null; admin: bo
           </Field>
         )}
         <p className="text-xs leading-relaxed text-white/50">
-          Each scene picture is {CREDIT_COST.aiImage} credits; each {engineName} scene is {engine === "seedance" ? CREDIT_COST.seedanceSecond : engine === "wan" ? CREDIT_COST.wanSecond : CREDIT_COST.veoSecond} credits a second (4–8 seconds). Scenes that can&apos;t be made are refunded automatically. Rendering takes a few minutes; animation adds about 1–3 minutes a clip.
+          Each scene picture is {CREDIT_COST.aiImage} credits; each {engineName} scene is {engine === "seedance" ? CREDIT_COST.seedanceSecond : engine === "wan" ? CREDIT_COST.wanSecond : engine === "own" ? CREDIT_COST.ownSecond : engine === "kling" ? CREDIT_COST.klingSecond : CREDIT_COST.veoSecond} credits a second (4–8 seconds). Scenes that can&apos;t be made are refunded automatically. Rendering takes a few minutes; animation adds about 1–3 minutes a clip.
         </p>
         <div className="flex justify-end">
           <Button variant="primary" size="lg" loading={busy} disabled={(!lib?.ready && !graphics) || !lengthOk || brief.trim().length < (kind === "movie" ? 10 : 40)} onClick={make}>

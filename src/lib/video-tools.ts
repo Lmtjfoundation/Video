@@ -6,6 +6,7 @@ import { db } from "./db";
 import { claudeJson } from "./llm";
 import { readFile, storeFile } from "./media";
 import { ENGINE_CLIP_SECONDS, ownClip, ownVideoEdit, type VideoEditTask } from "./own-video";
+import { filmClip } from "./azure-kling";
 import type { Aspect } from "./gemini-media";
 import { CREDIT_COST } from "./plans";
 import { makeImage } from "./pictures";
@@ -131,7 +132,7 @@ export async function smartShot(userId: string, o: SmartShotInput, onStep?: (msg
         return { bytes: img.bytes, mime: img.mimeType };
       })();
       const f = path.join(dir, `clip${i}.mp4`);
-      await fs.writeFile(f, await ownClip({ prompt: `${s.action} Camera: ${s.camera}, ${s.move}. Cinematic, natural motion.`, start: key, aspect: o.aspect, seconds: secs }));
+      await fs.writeFile(f, await filmClip({ prompt: `${s.action} Camera: ${s.camera}, ${s.move}. Cinematic, natural motion.`, start: key, aspect: o.aspect, seconds: secs }));
       parts.push(await segment(dir, i, { file: f, still: false }, secs, W, H));
     }
     const out = await join(dir, parts, undefined, secs * parts.length);

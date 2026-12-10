@@ -23,6 +23,7 @@ import { characterRef, getCharacters, isRealisticLook, REALISM_DIRECTION } from 
 import { geminiClip, MediaGenError, type RefImage } from "./gemini-media";
 import { seedanceClip, seedanceFilm, wanClip } from "./replicate-video";
 import { engineFirst, ownClip } from "./own-video";
+import { klingClip } from "./azure-kling";
 import { CREDIT_COST } from "./plans";
 import { aiVisualCredits, animationSecondCredits, renderableScenes, veoSeconds } from "./video-spec";
 
@@ -569,7 +570,7 @@ async function paintScenes(post: Post, ai: NonNullable<VideoPlan["ai"]>, indexes
 
   const veo = jobs.map((job, i) => ({ job, i, original: indexes[i] })).filter(({ original }) => ai.veoScenes.includes(original));
   let animated = 0;
-  const engine = ai.engine === "seedance" ? "Seedance" : ai.engine === "wan" ? "Wan" : ai.engine === "own" ? "Vueio's engine" : "Veo";
+  const engine = ai.engine === "seedance" ? "Seedance" : ai.engine === "wan" ? "Wan" : ai.engine === "own" ? "Vueio's engine" : ai.engine === "kling" ? "Kling" : "Veo";
   let animBlocked: string | undefined;
   await mapLimit(veo, 2, async ({ job, i }) => {
     const seconds = veoSeconds(job.scene);
@@ -577,7 +578,14 @@ async function paintScenes(post: Post, ai: NonNullable<VideoPlan["ai"]>, indexes
     try {
       if (!still) throw new MediaGenError("No picture to animate.");
       if (animBlocked) throw new MediaGenError(animBlocked, "config");
-      await setRender(post, { message: engine === "Veo" || engine === "Seedance" || engine === "Wan" ? `Animating scene ${i + 1} with ${engine} (about 1–3 minutes a clip)…` : `Animating scene ${i + 1} on Vueio's engine (it starts itself if it's asleep, about 3–5 minutes)…` });
+      await setRender(post, {
+        message:
+          engine === "Kling"
+            ? `Filming scene ${i + 1} with Vueio Cinematic Ultra (about 2–5 minutes a clip)…`
+            : engine === "Veo" || engine === "Seedance" || engine === "Wan"
+              ? `Animating scene ${i + 1} with ${engine} (about 1–3 minutes a clip)…`
+              : `Animating scene ${i + 1} on Vueio's engine (it starts itself if it's asleep, about 3–5 minutes)…`,
+      });
       const prompt = `${job.scene.motion || "Subtle, natural movement with a slow cinematic camera move."} ${job.scene.visual}`.slice(0, 1500) + ` Art style: ${ai.look}. Keep the characters exactly as they appear in the starting frame.${isRealisticLook(ai.look) ? " Real people moving naturally: realistic faces, blinking, breathing and natural body weight; no morphing." : ""} No text or captions.`;
       const clip = { prompt, start: still, aspect: portrait ? ("9:16" as const) : ("16:9" as const), seconds };
       // Seedance also gets each character's portrait, so faces, bodies and outfits hold through the motion.
@@ -597,7 +605,9 @@ async function paintScenes(post: Post, ai: NonNullable<VideoPlan["ai"]>, indexes
               ? await wanClip(clip)
               : engine === "Veo"
                 ? await geminiClip(clip)
-                : await ownClip({ prompt, start: { bytes: Buffer.from(still.base64, "base64"), mime: still.mimeType }, aspect: clip.aspect, seconds });
+                : engine === "Kling"
+                  ? await klingClip({ prompt, start: still, seconds, audio: false }) // the video has its own voice and music
+                  : await ownClip({ prompt, start: { bytes: Buffer.from(still.base64, "base64"), mime: still.mimeType }, aspect: clip.aspect, seconds });
       const file = path.join(dir, `veo${i}.mp4`);
       await fs.writeFile(file, bytes);
       job.visual = { kind: "video", file, hold: true };

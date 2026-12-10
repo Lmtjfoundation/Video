@@ -392,10 +392,13 @@ export interface AiVisuals {
   look: string;
   /** Indexes into `scenes` that are animated (with Veo, or Seedance); the rest are AI pictures with a slow camera move. */
   veoScenes: number[];
-  /** Which model animates those scenes: Veo (Google), Seedance 2.5 (ByteDance) or Wan 2.2 (open weights). Missing = Veo. */
+  /**
+   * Which model animates those scenes: Veo (Google), Seedance 2.5 (ByteDance), Wan 2.2 (open weights), Vueio's own GPU
+   * engine, or Kling V3 Pro on the owner's Azure AI Foundry resource. Missing = Veo.
+   */
   engine?: AnimationEngine;
 }
-export const ANIMATION_ENGINES = ["veo", "seedance", "wan", "own"] as const;
+export const ANIMATION_ENGINES = ["veo", "seedance", "wan", "own", "kling"] as const;
 export type AnimationEngine = (typeof ANIMATION_ENGINES)[number];
 
 /** A reusable character for movies and explainers, made from a photo or a description. */

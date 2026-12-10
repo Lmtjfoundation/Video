@@ -173,6 +173,11 @@ export const CREDIT_COST = {
   omni4kSecond: 16,
   /** Wan 2.2 (open weights) on Replicate is at most $0.145 a ~5-second 720p clip (Oct 2026); 2 credits a second covers it from a 4-second scene up. */
   wanSecond: 2,
+  /**
+   * Kling V3 Pro on the owner's Azure AI Foundry resource (served by fal): $0.1232 a second without sound at Azure's
+   * list price (Dec 2026), so 9 credits (18¢), the same margin as Veo.
+   */
+  klingSecond: 9,
   /** A character portrait: one 2K picture plus a short description written from the photo. */
   character: 5,
   explain: 1,
@@ -244,6 +249,7 @@ export const CREDIT_LABEL: Record<CreditAction, string> = {
   veoSecond: "Each second of a Vueio Cinematic scene, 4–8 seconds per scene",
   seedanceSecond: "Each second of a Vueio Cinematic Pro scene (4–8 seconds per scene)",
   wanSecond: "Each second of a Vueio Lite scene (4–8 seconds per scene)",
+  klingSecond: "Each second of a Vueio Cinematic Ultra scene (4–8 seconds per scene)",
   character: "Create a character from a photo or description",
   explain: "Explain a text in plain language (2 credits over 8,000 characters)",
   aiMusic: "AI Music: one track up to 4 minutes, with the license",

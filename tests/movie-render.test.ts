@@ -99,6 +99,57 @@ describe.skipIf(!hasFfmpeg)("rendering a movie with AI pictures and a Gemini cli
     expect(requests.some((r) => r.url.endsWith(":predictLongRunning"))).toBe(false); // Veo only when Omni isn't on the key
   }, 120_000);
 
+  it("films the chosen scene with Kling V3 Pro on the Azure AI Foundry resource when Cinematic Ultra is picked", async () => {
+    const { asUser, db } = await import("@/lib/db");
+    const { renderVideoPost } = await import("@/lib/render");
+    const { savePost } = await import("@/lib/repo");
+    const prev = globalThis.fetch;
+    const FOUNDRY = "https://vueio-render-test.services.ai.azure.com";
+    const kling: { url: string; body: Record<string, unknown> }[] = [];
+    process.env.AZURE_AI_ENDPOINT = `${FOUNDRY}/`;
+    process.env.AZURE_AI_KEY = "k".repeat(84);
+    globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      const route = `${FOUNDRY}/providers/falai/v1/kling/v3/pro`;
+      if (url.startsWith(route)) kling.push({ url, body: init?.body ? JSON.parse(String(init.body)) : {} });
+      if (url === `${route}/image-to-video`) return Response.json({ request_id: "kl-1" });
+      if (url === `${route}/requests/kl-1/status`) return Response.json({ status: "COMPLETED" });
+      if (url === `${route}/requests/kl-1`) return Response.json({ video: { url: "https://files.example/kling.mp4" } });
+      if (url === "https://files.example/kling.mp4") return new Response(new Uint8Array(mp4));
+      if (url.startsWith(FOUNDRY)) return Response.json({ data: [{ b64_json: png }] }); // the scene pictures, on Azure
+      return prev(input, init);
+    }) as typeof fetch;
+    try {
+      await asUser("usr_movie_test", async () => {
+        const t = new Date().toISOString();
+        const scene = (narration: string): VideoScene => ({ time: "", narration, onScreen: "", visual: "A tow truck at dawn", motion: "the driver waves", sfx: "", cast: [] });
+        const post: Post = {
+          id: "post_movie_kling", platform: "tiktok", pillar: "ai_leverage", format: "video_script", kind: "video", hook: "Tow King", body: "", parts: [], hashtags: [],
+          status: "draft", moneyScore: 0, revenue: { low: 0, high: 0, basis: "" }, scoreNotes: [], safetyFlags: [], attempts: 0, createdAt: t, updatedAt: t,
+          video: {
+            niche: "Short film", style: "fiction", length: "s30", titles: ["Tow King"], thumbnail: {}, voice: "", music: "", loopLine: "", factCheck: [],
+            scenes: [scene("He was up before the sun."), scene("And he brought tickets.")],
+            ai: { characterIds: [], look: "Photorealistic film still", veoScenes: [1], engine: "kling" },
+          },
+        };
+        await savePost(post);
+        await renderVideoPost("usr_movie_test", post.id, 0);
+        const done = await db().get<Post>("posts", post.id);
+        expect(done?.render?.status, done?.render?.message).toBe("done");
+        expect(done?.render?.message).not.toMatch(/unavailable|refunded/);
+        expect(done?.status).toBe("draft"); // waits for the person to watch it and approve it for posting
+      });
+      const start = kling.find((r) => r.url.endsWith("/image-to-video"))!;
+      expect(start.body).toMatchObject({ model: "kling-v3-pro", generate_audio: false, duration: "4" });
+      expect(String(start.body.start_image_url)).toMatch(/^data:image\/(png|jpeg);base64,/);
+      expect(String(start.body.prompt)).toContain("the driver waves");
+    } finally {
+      globalThis.fetch = prev;
+      delete process.env.AZURE_AI_ENDPOINT;
+      delete process.env.AZURE_AI_KEY;
+    }
+  }, 120_000);
+
   it("still finishes the movie when Google needs billing: backgrounds instead of AI pictures, credits back", async () => {
     const { asUser, db } = await import("@/lib/db");
     const { renderVideoPost } = await import("@/lib/render");

@@ -33,6 +33,7 @@ const KEY_RULES: Record<string, { re: RegExp; msg: string }> = {
   azureAiChatDeployment: { re: /^[A-Za-z0-9._-]{1,64}$/, msg: "The writing model's deployment name, e.g. gpt-5.4-mini." },
   azureAiPremiumDeployment: { re: /^[A-Za-z0-9._-]{1,64}$/, msg: "The premium writing model's deployment name, e.g. kimi-k3.1-pro (or off)." },
   azureAiTranscribeDeployment: { re: /^[A-Za-z0-9._-]{1,64}$/, msg: "The Whisper deployment name, e.g. whisper (or off)." },
+  azureKlingDeployment: { re: /^[A-Za-z0-9._-]{1,64}$/, msg: "The Kling V3 Pro deployment name, e.g. kling-v3-pro (or off)." },
   azureAiImageDeployment: { re: /^[A-Za-z0-9._-]{1,64}$/, msg: "The deployment name is what you called the FLUX Kontext deployment, e.g. flux-kontext." },
   videoEngineUrl: { re: /^https?:\/\/[^\s/$.?#][^\s]*$/i, msg: "Paste the engine's web address, e.g. https://ghostpost-1a2b3c.eastus.cloudapp.azure.com (Azure) or https://abc123-8000.proxy.runpod.net (RunPod)." },
   videoEngineToken: { re: /^[A-Za-z0-9_.~-]{12,}$/, msg: "Paste the ENGINE_TOKEN you started the engine with (12+ letters, numbers, - or _)." },
