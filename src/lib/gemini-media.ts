@@ -28,7 +28,7 @@ export type OmniResolution = "720p" | "1080p" | "4k";
 const unique = (xs: (string | undefined)[]) => [...new Set(xs.map((x) => x?.trim()).filter((x): x is string => !!x))];
 
 export class MediaGenError extends Error {
-  /** "config": the owner has to fix the key or billing; "blocked": Google's safety filter declined this prompt. */
+  /** "config": the owner has to fix the key or billing; "blocked": a safety check declined this prompt. */
   kind?: "config" | "blocked";
   constructor(message: string, kind?: "config" | "blocked") {
     super(message);
@@ -164,7 +164,7 @@ async function imageRequest(key: string, model: string, prompt: string, refs: Re
       }
       if (res.status === 400 && i === 0) break; // the Interactions API didn't accept the request: try generateContent
       if (res.status === 400 && /safety|blocked|prohibited|policy/i.test(text)) {
-        throw new MediaGenError("Google's safety filter declined this picture. Reword the scene (or use a different photo) and try again.", "blocked");
+        throw new MediaGenError("Vueio's safety check declined this picture. Reword the scene (or use a different photo) and try again.", "blocked");
       }
       if (res.status === 429 || res.status >= 500) {
         await sleep(Math.min(20_000, 2000 * 2 ** tries));
@@ -290,7 +290,7 @@ async function omniClip(key: string, o: { prompt: string; start: RefImage; aspec
       }
       const problem = googleProblem(res.status, text);
       if (problem) throw new MediaGenError(problem, "config");
-      if (/safety|blocked|policy/i.test(text)) throw new MediaGenError("Google's safety filter declined this clip. Reword the shot.", "blocked");
+      if (/safety|blocked|policy/i.test(text)) throw new MediaGenError("Vueio's safety check declined this clip. Reword the shot.", "blocked");
       // An older model that doesn't know a field: send the request without it.
       if (res.status === 400 && /duration/i.test(text) && !drop.includes("duration")) {
         drop.push("duration");
@@ -319,7 +319,7 @@ async function omniClip(key: string, o: { prompt: string; start: RefImage; aspec
     const video = findVideo(json);
     if (video?.data) return Buffer.from(video.data, "base64");
     if (video?.uri) return omniDownload(key, video.uri, deadline);
-    throw new MediaGenError(`Google's safety filter declined this clip${json.status && json.status !== "completed" ? ` (${json.status})` : ""}. Reword the shot.`, "blocked");
+    throw new MediaGenError(`Vueio's safety check declined this clip${json.status && json.status !== "completed" ? ` (${json.status})` : ""}. Reword the shot.`, "blocked");
   }
   return null;
 }
@@ -381,7 +381,7 @@ export async function veoClip(o: { prompt: string; start: RefImage; aspect: "9:1
   const uri = out?.generatedSamples?.[0]?.video?.uri;
   if (!uri) {
     const why = out?.raiMediaFilteredReasons?.join(" ");
-    throw new MediaGenError(`Google's safety filter declined this clip${why ? `: ${why.slice(0, 200)}` : ""}.`, "blocked");
+    throw new MediaGenError(`Vueio's safety check declined this clip${why ? `: ${why.slice(0, 200)}` : ""}.`, "blocked");
   }
   const dl = await fetch(uri, { headers: { "x-goog-api-key": key }, redirect: "follow" });
   if (!dl.ok) throw new MediaGenError(`Downloading the Veo clip failed (${dl.status}).`);

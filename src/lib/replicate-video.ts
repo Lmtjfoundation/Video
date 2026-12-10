@@ -118,7 +118,7 @@ async function run<R extends Record<string, unknown>>(
   while (p.status !== "succeeded") {
     if (p.status === "failed" || p.status === "canceled") {
       const why = String(p.error ?? "no reason given");
-      throw new MediaGenError(/sensitive|safety|flagged|policy/i.test(why) ? `${name}'s safety filter declined this scene.` : `${name} couldn't make this scene: ${why.slice(0, 200)}`, /sensitive|safety|flagged|policy/i.test(why) ? "blocked" : undefined);
+      throw new MediaGenError(/sensitive|safety|flagged|policy/i.test(why) ? "Vueio's safety check declined this scene. Reword it and try again." : `${name} couldn't make this scene: ${why.slice(0, 200)}`, /sensitive|safety|flagged|policy/i.test(why) ? "blocked" : undefined);
     }
     if (Date.now() > deadline) throw new MediaGenError(`${name} took too long on this scene.`);
     await sleep(5000);

@@ -6,6 +6,7 @@ import { getCharacters, characterRef } from "./characters";
 import { db } from "./db";
 import { readFile, storeFile, storeFilePath } from "./media";
 import { makeImage } from "./pictures";
+import { MediaGenError, type RefImage } from "./gemini-media";
 import { loudnessFilter, MASTER_CHAIN } from "./mix";
 import { mediaDuration, narrate, runCmd } from "./render";
 import { kvGet, kvSet } from "./repo";
@@ -72,15 +73,56 @@ export async function sweepMovieWork(maxAgeMs = 2 * 86400_000) {
   }
 }
 
+/** Words safety filters often decline in a film still; left out when a picture is tried again. */
+const TOUCHY = /\b(blood(y|ied)?|gore|gun(s|fire|shots?)?|pistols?|rifles?|weapons?|shoot(s|ing|out)?|shot dead|kill(s|ed|ing|er)?|murder(s|ed|er)?|dead|death|corpse|bod(y|ies) on|stab(s|bed|bing)?|knife|knives|drugs?|cocaine|heroin|meth|needles?|naked|nude|sexy|seductive|lingerie|bikini|cleavage|strip(per|club)?|drunk|wasted|cigarettes?|smoking|vap(e|ing)|gang(s|ster)?|thug|cartel|hostage|kidnap(ped|ping)?|bomb|explosion|suicide|abuse[ds]?|beaten|beat(s|ing)? up|wound(s|ed)?|bruised?|injur(y|ies|ed)|crash(ed)?)\b/gi;
+
+/** A scene's words with the touchy ones taken out, for a second try at a declined picture. */
+export const soften = (text: string) => text.replace(TOUCHY, "").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
+
 /**
- * Make the movie: pictures, voices, the motion render, the sound mix. Returns the saved video. With `workDir`, each
- * finished step is kept there and reused when the job is picked up again after a restart.
+ * A scene's picture. When the safety check declines it, it's tried again with gentler wording and no reference photos,
+ * then as a shot of the place alone with no one in it. Null when all three are declined; any other problem (no picture
+ * maker set up, an outage) stops the film as before, with the credits refunded.
  */
+export async function scenePicture(
+  s: Pick<MoviePlan["scenes"][number], "visual" | "narration" | "onScreen" | "edit" | "sfx" | "seconds" | "move" | "effects" | "frame" | "titleStyle">,
+  o: { look: string; plainLook: string; refs?: RefImage[] },
+  make: (p: { prompt: string; refs?: RefImage[]; aspect: "9:16" }) => Promise<{ bytes: Buffer }> = makeImage,
+): Promise<Buffer | null> {
+  const words = soften(s.visual || s.narration);
+  const tries = [
+    () => make({ prompt: picturePrompt(s as MoviePlan["scenes"][number], o.look), refs: o.refs, aspect: "9:16" }),
+    () => make({ prompt: picturePrompt({ ...s, visual: words } as MoviePlan["scenes"][number], soften(o.plainLook)), aspect: "9:16" }),
+    () => make({ prompt: picturePrompt({ ...s, visual: `The place where this happens, shown empty with no people in frame: ${words}` } as MoviePlan["scenes"][number], soften(o.plainLook)), aspect: "9:16" }),
+  ];
+  for (const t of tries) {
+    try {
+      return (await t()).bytes;
+    } catch (e) {
+      if (!(e instanceof MediaGenError && e.kind === "blocked")) throw e;
+    }
+  }
+  return null;
+}
+
+/** The closest scene with a picture (the one before it first), or -1 when none has one. */
+export function nearestMade(made: boolean[], i: number) {
+  for (let d = 1; d < made.length; d++) {
+    if (i - d >= 0 && made[i - d]) return i - d;
+    if (i + d < made.length && made[i + d]) return i + d;
+  }
+  return -1;
+}
+
 /** Scenes per chapter of a long movie: each chapter is filmed and mixed on its own, then the chapters are joined. */
 export const CHAPTER_SCENES = 30;
 /** The longest movie Vueio makes: 1 hour 30 minutes. */
 export const MAX_MOVIE_SECONDS = 90 * 60;
 
+/**
+ * Make the movie: pictures, voices, the motion render, the sound mix. Returns the saved video. With `workDir`, each
+ * finished step is kept there and reused when the job is picked up again after a restart.
+ */
 export async function renderMovie(userId: string, input: RenderInput, say: (m: string) => void, workDir?: string, opts: { saveTo?: string } = {}): Promise<MovieRecord> {
   const dir = workDir ?? (await fs.mkdtemp(path.join(os.tmpdir(), "gp-movie-")));
   await fs.mkdir(dir, { recursive: true });
@@ -90,8 +132,10 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
     const refs = (await Promise.all(cast.map(characterRef))).filter((r) => r !== null).slice(0, 3);
     const look = [plan.look, cast.map((c) => `${c.name}: ${c.look}`).join("; ")].filter(Boolean).join(". ");
 
-    // 1. Pictures: the library picture when the scene has one, otherwise one made from its Visual line.
+    // 1. Pictures: the library picture when the scene has one, otherwise one made from its Visual line. A picture the
+    // safety check keeps declining borrows the nearest scene's picture, so one picture never stops the whole film.
     const images: string[] = [];
+    const declined: number[] = [];
     for (const [i, s] of plan.scenes.entries()) {
       say(`Picture ${i + 1} of ${plan.scenes.length}…`);
       const file = path.join(dir, `s${i}.png`);
@@ -99,7 +143,20 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
       if (await exists(file)) continue;
       const m = s.mediaId ? await db().get<MediaItem>("media", s.mediaId) : null;
       if (m && m.kind === "image") await writeDone(file, await readFile(m));
-      else await writeDone(file, (await makeImage({ prompt: picturePrompt(s, look), refs, aspect: "9:16" })).bytes);
+      else {
+        const bytes = await scenePicture(s, { look, plainLook: plan.look, refs });
+        if (bytes) await writeDone(file, bytes);
+        else declined.push(i);
+      }
+    }
+    if (declined.length) {
+      const made = await Promise.all(images.map((f, i) => (declined.includes(i) ? false : exists(f))));
+      for (const i of declined) {
+        const from = nearestMade(made, i);
+        if (from < 0) throw new MediaGenError("Vueio's safety check declined every picture in this film. Reword the idea (or pick different characters) and try again.", "blocked");
+        await writeDone(images[i], await fs.readFile(images[from]));
+      }
+      console.warn(`[movie] ${declined.length} declined picture${declined.length > 1 ? "s" : ""} borrowed a nearby scene's picture (scenes ${declined.map((i) => i + 1).join(", ")}).`);
     }
 
     // 2. Voices: each scene lasts at least as long as its line.

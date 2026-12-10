@@ -75,4 +75,26 @@ describe("Azure batch (full GPT-5.4 for long videos)", () => {
     const fallback = await batched(dir, "t4", [{ id: "c1", plan: planner("c1") as never }], () => {});
     expect(fallback.get("c1")).toBe("usual c1");
   });
+
+  it("stops at once when the batch model isn't deployed, and leaves batches alone for a while", async () => {
+    process.env.AZURE_AI_ENDPOINT = "https://gp-test.services.ai.azure.com";
+    process.env.AZURE_AI_KEY = "k".repeat(84);
+    let starts = 0;
+    vi.stubGlobal("fetch", vi.fn(async (u: string, init?: RequestInit) => {
+      const url = String(u);
+      if (url === `${BASE}/files`) return Response.json({ id: "file-9" });
+      if (url === `${BASE}/batches` && init?.method === "POST") {
+        starts++;
+        return Response.json({ errors: { data: [{ code: "model_not_found", message: "The provided model deployment 'gpt-5.4-batch' does not exist in the AOAI account." }] } }, { status: 400 });
+      }
+      return new Response("?", { status: 500 });
+    }));
+    const { batchReady, resetBatch, runBatch } = await import("@/lib/azure-batch");
+    resetBatch();
+    expect(await batchReady()).toBe(true);
+    await expect(runBatch([{ id: "a", system: "s", user: "u", maxTokens: 100 }], { stateFile: path.join(dir, "t9.batch"), pollMs: 1 })).rejects.toThrow(/isn't deployed/);
+    expect(starts).toBe(1); // no 50 seconds of retries
+    expect(await batchReady()).toBe(false);
+    resetBatch();
+  });
 });

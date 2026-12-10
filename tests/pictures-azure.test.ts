@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 process.env.DATA_DIR = mkdtempSync(path.join(tmpdir(), "ghost-post-azure-"));
 process.env.ENCRYPTION_KEY = process.env.ENCRYPTION_KEY || "0".repeat(64);
 for (const k of ["SUPABASE_URL", "DATABASE_URL", "VIDEO_ENGINE_URL", "VIDEO_ENGINE_TOKEN", "GEMINI_API_KEY", "REPLICATE_API_TOKEN"]) delete process.env[k];
+const waits: number[] = [];
+vi.mock("@/lib/utils", async (orig) => ({ ...(await orig<typeof import("@/lib/utils")>()), sleep: (ms: number) => (waits.push(ms), Promise.resolve()) }));
 
 const OUT = Buffer.from("89504e470d0a1a0a" + "11".repeat(32), "hex");
 const BASE = "https://ghostpost-test.services.ai.azure.com";
@@ -102,5 +104,33 @@ describe("Pictures on Azure's GPUs (Azure AI Foundry, FLUX Kontext)", () => {
     const back = await foundryImage({ prompt: "A trumpet", aspect: "1:1" });
     expect(back.bytes.equals(OUT)).toBe(true);
     expect(seen2[1].url).toContain("/openai/deployments/flux-kontext/images/generations");
+  });
+
+  it("waits and tries again when Azure is busy, instead of losing the picture (and the film)", async () => {
+    process.env.AZURE_AI_FLUX2 = "off";
+    process.env.AZURE_AI_ENDPOINT = BASE;
+    process.env.AZURE_AI_KEY = "e".repeat(84);
+    let calls = 0;
+    waits.length = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      calls++;
+      if (calls === 1) return new Response('{"error":{"code":"RateLimitReached"}}', { status: 429, headers: { "retry-after": "3" } });
+      if (calls === 2) return new Response("upstream hiccup", { status: 503 });
+      return Response.json({ data: [{ b64_json: OUT.toString("base64") }] });
+    }));
+    const { foundryImage } = await import("@/lib/azure-foundry");
+    const img = await foundryImage({ prompt: "A night market", aspect: "9:16" });
+    expect(img.bytes.equals(OUT)).toBe(true);
+    expect(calls).toBe(3);
+    expect(waits).toEqual([3000, 16000]); // as long as Azure asked, then a longer back-off
+
+    // A declined picture is not "busy": it isn't sent again here (the film tries gentler wording instead).
+    calls = 0;
+    vi.stubGlobal("fetch", vi.fn(async () => {
+      calls++;
+      return new Response('{"error":{"code":"content_filter","message":"The response was filtered due to the prompt triggering Azure OpenAI content management policy."}}', { status: 400 });
+    }));
+    await expect(foundryImage({ prompt: "x", aspect: "9:16" })).rejects.toMatchObject({ kind: "blocked", message: expect.stringMatching(/^Vueio's safety check declined this picture/) });
+    expect(calls).toBe(1);
   });
 });

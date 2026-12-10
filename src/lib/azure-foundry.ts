@@ -3,6 +3,10 @@ import { MediaGenError, type Aspect, type RefImage } from "./gemini-media";
 import { foundryAuth } from "./azure-identity";
 import { trackEvent } from "./telemetry";
 import { pick } from "./integrations";
+import { sleep } from "./utils";
+
+/** Tries again after "too many requests" or a server hiccup, waiting longer each time (up to a minute). */
+const RETRIES = 4;
 
 /**
  * Pictures on Azure's GPUs through Azure AI Foundry: FLUX.1 Kontext pro, deployed in the owner's Azure AI resource.
@@ -69,7 +73,7 @@ async function joinRefs(refs: RefImage[]): Promise<{ bytes: Buffer; mime: string
 function fail(status: number, body: string): never {
   const msg = body.slice(0, 300);
   if (status === 401 || status === 403 || status === 404) throw new MediaGenError(`Azure AI couldn't make the picture (${status}): check the endpoint, key and deployment name in Admin. ${msg}`, "config");
-  if (status === 400 && /content|safety|policy|moderat/i.test(body)) throw new MediaGenError("Azure's safety filter declined this picture. Try different wording.", "blocked");
+  if (status === 400 && /content|safety|policy|moderat/i.test(body)) throw new MediaGenError("Vueio's safety check declined this picture. Try different wording.", "blocked");
   throw new Error(`Azure AI picture failed (${status}): ${msg}`);
 }
 
@@ -91,24 +95,35 @@ export async function foundryImage(o: { prompt: string; refs?: RefImage[]; aspec
   }
   const base = `${auth.base}/openai/deployments/${encodeURIComponent(dep)}`;
   const size = SIZE[o.aspect] ?? SIZE["9:16"];
-  let res: Response;
-  if (o.refs?.length) {
-    const ref = await joinRefs(o.refs);
-    const prompt = o.refs.length > 1 ? `${o.prompt}\nThe reference shows ${o.refs.length} people side by side, left to right; keep each person's exact face.` : `${o.prompt}\nKeep the exact face of the person in the reference.`;
-    const form = new FormData();
-    form.set("prompt", prompt);
-    form.set("size", size);
-    form.set("image", new Blob([new Uint8Array(ref.bytes)], { type: ref.mime }), "ref.png");
-    res = await fetch(`${base}/images/edits?api-version=${API}`, { method: "POST", headers: auth.headers, body: form, signal: AbortSignal.timeout(300_000) });
-  } else {
-    res = await fetch(`${base}/images/generations?api-version=${API}`, {
+  const ref = o.refs?.length ? await joinRefs(o.refs) : null;
+  const send = () => {
+    if (ref && o.refs?.length) {
+      const prompt = o.refs.length > 1 ? `${o.prompt}\nThe reference shows ${o.refs.length} people side by side, left to right; keep each person's exact face.` : `${o.prompt}\nKeep the exact face of the person in the reference.`;
+      const form = new FormData();
+      form.set("prompt", prompt);
+      form.set("size", size);
+      form.set("image", new Blob([new Uint8Array(ref.bytes)], { type: ref.mime }), "ref.png");
+      return fetch(`${base}/images/edits?api-version=${API}`, { method: "POST", headers: auth.headers, body: form, signal: AbortSignal.timeout(300_000) });
+    }
+    return fetch(`${base}/images/generations?api-version=${API}`, {
       method: "POST",
       headers: { ...auth.headers, "Content-Type": "application/json" },
       body: JSON.stringify({ prompt: o.prompt, size }),
       signal: AbortSignal.timeout(300_000),
     });
+  };
+  // A long film paints dozens of pictures in a row: when Azure says "too many requests" (or has a hiccup), wait as long
+  // as it asks and try again, instead of losing the whole film to one busy moment.
+  let res = await send();
+  let text = await res.text();
+  for (let attempt = 0; (res.status === 429 || res.status >= 500) && attempt < RETRIES; attempt++) {
+    const asked = Number(res.headers.get("retry-after"));
+    const wait = Math.min(60_000, asked > 0 ? asked * 1000 : 8000 * 2 ** attempt);
+    console.warn(`[pictures] Azure AI picture busy (${res.status}); trying again in ${Math.round(wait / 1000)} s.`);
+    await sleep(wait);
+    res = await send();
+    text = await res.text();
   }
-  const text = await res.text();
   if (!res.ok) fail(res.status, text);
   const b64 = (JSON.parse(text) as { data?: { b64_json?: string }[] }).data?.[0]?.b64_json;
   if (!b64) throw new Error("Azure AI returned no picture.");

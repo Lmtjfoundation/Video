@@ -18,7 +18,14 @@ async function conn() {
   if (auth.via !== "key") return { base: `${auth.base}/openai/v1`, headers: auth.headers };
   return { base: `${auth.base}/openai/v1`, headers: { Authorization: `Bearer ${auth.headers["api-key"]}` } };
 }
-export const batchReady = async () => !!(await conn()) && (await batchDeployment()) !== "off";
+/** A batch deployment Azure said doesn't exist is left alone for a while, instead of being asked (and waited on) every time. */
+const MISSING_REST_MS = 6 * 3600_000;
+let missing: { model: string; until: number } | null = null;
+const isMissing = (model: string) => !!missing && missing.model === model && Date.now() < missing.until;
+/** For tests. */
+export const resetBatch = () => void (missing = null);
+
+export const batchReady = async () => !!(await conn()) && (await batchDeployment()) !== "off" && !isMissing(await batchDeployment());
 
 export interface BatchAsk {
   id: string;
@@ -51,12 +58,19 @@ export async function runBatch(asks: BatchAsk[], o: { stateFile: string; say?: (
     if (!up.ok) throw new Error(`Azure batch upload failed (${up.status}): ${(await up.text()).slice(0, 200)}`);
     const file = (await up.json()) as { id: string };
     let created: Response | null = null;
+    let why = "";
     for (let i = 0; i < 10; i++) {
       created = await fetch(`${c.base}/batches`, { method: "POST", headers: { ...c.headers, "Content-Type": "application/json" }, body: JSON.stringify({ input_file_id: file.id, endpoint: "/chat/completions", completion_window: "24h" }) });
       if (created.ok) break;
+      why = await created.text().catch(() => "");
+      // The deployment isn't there: waiting won't change that, so stop now and skip batches for a while.
+      if (/model_not_found|DeploymentNotFound|does not exist/i.test(why)) {
+        missing = { model, until: Date.now() + MISSING_REST_MS };
+        throw new Error(`Azure batch isn't deployed ('${model}' not found); writing the usual way for the next ${MISSING_REST_MS / 3600_000} hours.`);
+      }
       await new Promise((r) => setTimeout(r, 5000)); // the file can take a few seconds to be ready
     }
-    if (!created?.ok) throw new Error(`Azure batch couldn't start (${created?.status}): ${(await created?.text())?.slice(0, 200)}`);
+    if (!created?.ok) throw new Error(`Azure batch couldn't start (${created?.status}): ${why.slice(0, 200)}`);
     batchId = ((await created.json()) as { id: string }).id;
     await fs.writeFile(o.stateFile, batchId);
   }
