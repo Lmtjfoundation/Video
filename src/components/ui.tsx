@@ -6,7 +6,7 @@ import { PLATFORM_SPECS } from "@/lib/platforms/specs";
 import type { Platform } from "@/lib/types";
 
 /* Button — shadcn-style API */
-const buttonVariants = cva(
+export const buttonVariants = cva(
   "focus-ring inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-xl text-sm font-medium transition-all duration-150 disabled:pointer-events-none disabled:opacity-45 active:scale-[0.98]",
   {
     variants: {
