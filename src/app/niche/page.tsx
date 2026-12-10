@@ -48,7 +48,7 @@ export default function NicheLab() {
 
   async function research() {
     if (!allowed) {
-      builtIn("Built-in picks from the sourced data (free). Upgrade to Creator for Claude-researched niches tailored to you.");
+      builtIn("Built-in picks from the sourced data (free). Upgrade to Creator for AI-researched niches tailored to you.");
       return;
     }
     setBusy(true);
@@ -93,7 +93,7 @@ export default function NicheLab() {
               {allowed ? `Generate niches · ${CREDIT_COST.niche} credits` : "Generate niches · free picks"}
             </Button>
             {!allowed && (
-              <Link href="/plans" className="text-xs text-gold-300 hover:underline"><Lock className="mr-1 inline h-3 w-3" />Claude-researched niches tailored to you are included from Creator</Link>
+              <Link href="/plans" className="text-xs text-gold-300 hover:underline"><Lock className="mr-1 inline h-3 w-3" />AI-researched niches tailored to you are included from Creator</Link>
             )}
           </div>
         </Card>
@@ -113,7 +113,7 @@ export default function NicheLab() {
         <Card className="mb-6" id="niche-results">
           <CardHeader
             title="Your niches"
-            subtitle={`${new Date(rep.createdAt).toLocaleString()} · ${rep.input.interests ? `for: ${rep.input.interests.slice(0, 60)}` : "highest-earning overall"} · ${rep.source === "builtin" ? "built-in picks" : "researched by Claude"}`}
+            subtitle={`${new Date(rep.createdAt).toLocaleString()} · ${rep.input.interests ? `for: ${rep.input.interests.slice(0, 60)}` : "highest-earning overall"} · ${rep.source === "builtin" ? "built-in picks" : "researched by Vueio"}`}
             action={<Button size="sm" variant="ghost" onClick={() => setCurrent(null)}>Clear</Button>}
           />
           <div className="grid grid-cols-1 gap-4 p-5">

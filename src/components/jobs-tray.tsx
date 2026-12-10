@@ -40,7 +40,8 @@ export function JobsTray() {
               /* ignore */
             }
             refresh();
-            window.dispatchEvent(new Event("ghostpost:job-done"));
+            // Which job finished and where it opens, so the page that started it can take the person there.
+            window.dispatchEvent(new CustomEvent("ghostpost:job-done", { detail: { id: j.id, status: j.status, href: j.href } }));
           }
         }
       }

@@ -548,7 +548,7 @@ function MakeIt({ film }: { film: FilmProject }) {
         </div>
       )}
       {progress && <p className="text-[12px] text-white/55">{progress} Each takes about 20 seconds.</p>}
-      {lib && !lib.ready && <p className="text-[12px] text-gold-300">Portraits need the app's Gemini key (Admin → Integrations).</p>}
+      {lib && !lib.ready && <p className="text-[12px] text-gold-300">Portraits aren't switched on yet: the admin turns on AI pictures in Admin → App settings → Integrations.</p>}
       <Link href={`/movies?film=${film.id}`} className="w-fit"><Button variant="primary"><Clapperboard className="h-4 w-4" /> Open in Movie Studio</Button></Link>
     </div>
   );

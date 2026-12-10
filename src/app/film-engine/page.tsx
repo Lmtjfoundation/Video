@@ -192,7 +192,7 @@ export default function FilmEngine() {
               <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
                 <Field label="Logline"><Input value={draft.logline} onChange={(e) => edit({ logline: e.target.value })} placeholder="One sentence: who, what they want, what stands in the way." /></Field>
                 <Field label="Look and tone (every beat)"><Input value={draft.style} onChange={(e) => edit({ style: e.target.value })} placeholder="Photorealistic, anamorphic, teal and amber, rain-soaked nights" /></Field>
-                <Field label="Engine" hint={!engineReady ? "Needs a Replicate token (see above)." : undefined}>
+                <Field label="Engine" hint={!engineReady ? "Not switched on yet (see above)." : undefined}>
                   <Select value={draft.engine} onChange={(e) => edit({ engine: e.target.value as Engine })}>
                     {ENGINES.map((e) => <option key={e} value={e}>{ENGINE_LABEL[e]}{data.engines[e] ? "" : " (not connected)"}</option>)}
                   </Select>

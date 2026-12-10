@@ -10,9 +10,9 @@ export const CINEMATIC = process.env.NEXT_PUBLIC_VUEIO_CINEMATIC !== "off";
 export const MOTION_ONLY = !CINEMATIC;
 
 /** Pages of the cinematic tools (and everything under them). */
-export const CINEMATIC_PAGES = ["/episodes", "/video-lab", "/story-video", "/writers", "/series", "/movie-maker", "/movies", "/director", "/film-engine", "/stories", "/video-tools"];
+export const CINEMATIC_PAGES = ["/video", "/episodes", "/video-lab", "/story-video", "/writers", "/series", "/movie-maker", "/movies", "/director", "/film-engine", "/stories", "/video-tools"];
 /** Their API routes. */
-export const CINEMATIC_APIS = ["/api/episodes", "/api/showrunner", "/api/video-lab", "/api/story-video", "/api/series", "/api/movie-maker", "/api/movies", "/api/films", "/api/director", "/api/film-engine", "/api/stories", "/api/video-tools"];
+export const CINEMATIC_APIS = ["/api/vueio-video", "/api/episodes", "/api/showrunner", "/api/video-lab", "/api/story-video", "/api/series", "/api/movie-maker", "/api/movies", "/api/films", "/api/director", "/api/film-engine", "/api/stories", "/api/video-tools"];
 
 export const isCinematicPath = (path: string) => MOTION_ONLY && [...CINEMATIC_PAGES, ...CINEMATIC_APIS].some((p) => path === p || path.startsWith(p + "/"));
 

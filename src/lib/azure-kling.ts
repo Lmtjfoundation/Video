@@ -78,54 +78,64 @@ async function compact(img: RefImage): Promise<RefImage> {
 /**
  * One clip of `seconds` (3–15) that starts on `start`, as an MP4. `audio` adds Kling's own sound (and any speech the
  * prompt asks for); without it the clip is silent and cheaper, for videos with their own voiceover and music.
+ * `onRequest` hears the request id as soon as Kling accepts the clip; passing it back as `requestId` (after a server
+ * restart) waits for that clip instead of paying for a new one. Messages name Vueio, never the model: members see them.
  */
-export async function klingClip(o: { prompt: string; start: RefImage; seconds: number; audio?: boolean; negative?: string; end?: RefImage; timeoutMs?: number }): Promise<Buffer> {
+export async function klingClip(o: { prompt: string; start: RefImage; seconds: number; audio?: boolean; negative?: string; end?: RefImage; timeoutMs?: number; requestId?: string; onRequest?: (id: string) => unknown }): Promise<Buffer> {
   const s = await setup();
-  if (!s) throw new MediaGenError("Kling isn't set up: connect the Azure AI Foundry resource in Admin → Integrations and deploy Kling V3 Pro there.", "config");
+  if (!s) throw new MediaGenError("Vueio Video isn't switched on yet. The admin finishes setting it up in Admin → App settings → Integrations.", "config");
   const deadline = Date.now() + (o.timeoutMs ?? 20 * 60_000);
   const headers = { ...s.headers, "Content-Type": "application/json" };
-  const body = JSON.stringify(klingRequest(s.deployment, { ...o, start: await compact(o.start), end: o.end ? await compact(o.end) : undefined }));
-  let id = "";
+  let id = o.requestId ?? "";
+  const body = id ? "" : JSON.stringify(klingRequest(s.deployment, { ...o, start: await compact(o.start), end: o.end ? await compact(o.end) : undefined }));
   for (let tries = 0; !id; tries++) {
     const res = await fetch(`${s.base}/image-to-video`, { method: "POST", headers, body, signal: AbortSignal.timeout(120_000) }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message }) as Response);
     const text = await res.text();
     if (res.ok) {
       id = String((JSON.parse(text) as { request_id?: string }).request_id ?? "");
-      if (!id) throw new MediaGenError("Kling accepted the clip but gave no request id.");
+      if (!id) throw new MediaGenError("Vueio couldn't start filming this clip. Please try again.");
+      await o.onRequest?.(id);
       break;
     }
+    const detail = text.replace(/\s+/g, " ").slice(0, 200);
     if (res.status === 404 || /unknown_model|DeploymentNotFound|not supported|does not have access/i.test(text)) {
-      missing = { at: Date.now(), why: text.slice(0, 200) };
-      throw new MediaGenError(`Kling isn't deployed on the Foundry resource (${text.replace(/\s+/g, " ").slice(0, 160)}).`, "config");
+      missing = { at: Date.now(), why: detail };
+      console.warn(`[kling] not deployed on the Foundry resource: ${detail}`);
+      throw new MediaGenError("Vueio Video isn't switched on yet. The admin finishes setting it up in Admin → App settings → Integrations.", "config");
     }
-    if (res.status === 401 || res.status === 403) throw new MediaGenError(`Azure refused Kling (${res.status}): the server's identity needs access to the Foundry resource.`, "config");
-    if (/content.?policy|safety|moderation/i.test(text)) throw new MediaGenError("Kling's safety filter declined this shot. Reword it.", "blocked");
+    if (res.status === 401 || res.status === 403) {
+      console.warn(`[kling] Azure refused (${res.status}): ${detail}`);
+      throw new MediaGenError("Vueio Video can't reach its camera right now. The admin checks Admin → App settings → Integrations.", "config");
+    }
+    if (/content.?policy|safety|moderation/i.test(text)) throw new MediaGenError("Vueio's safety check declined this shot. Reword it and try again.", "blocked");
     if ((res.status === 0 || res.status === 429 || res.status >= 500) && tries < 4 && Date.now() < deadline) {
       await sleep(5000 * 2 ** tries);
       continue;
     }
-    throw new MediaGenError(`Kling couldn't start the clip (${res.status} ${text.replace(/\s+/g, " ").slice(0, 200)}).`);
+    console.warn(`[kling] couldn't start a clip (${res.status}): ${detail}`);
+    throw new MediaGenError(`Vueio couldn't start filming this clip (${res.status || "no answer"}). Please try again.`);
   }
   for (;;) {
-    if (Date.now() > deadline) throw new MediaGenError("Kling took too long on this clip.");
+    if (Date.now() > deadline) throw new MediaGenError("Filming this clip took too long. Please try again.");
     await sleep(6000);
     const st = await fetch(`${s.base}/requests/${id}/status`, { headers: s.headers, signal: AbortSignal.timeout(60_000) }).catch(() => null);
     if (!st?.ok) continue;
     const status = String(((await st.json().catch(() => ({}))) as { status?: string }).status ?? "");
     if (status === "COMPLETED") break;
-    if (/^(FAILED|CANCELED|CANCELLED|ERROR)$/i.test(status)) throw new MediaGenError(`Kling couldn't make the clip (${status.toLowerCase()}).`);
+    if (/^(FAILED|CANCELED|CANCELLED|ERROR)$/i.test(status)) throw new MediaGenError("Vueio couldn't film this clip. Please try again, or reword the shot.");
   }
   const res = await fetch(`${s.base}/requests/${id}`, { headers: s.headers, signal: AbortSignal.timeout(60_000) });
   const out = (await res.json().catch(() => ({}))) as { video?: { url?: string }; detail?: unknown };
   const url = out.video?.url;
   if (!url) {
     const why = JSON.stringify(out.detail ?? out).slice(0, 200);
-    if (/content.?policy|safety|moderation/i.test(why)) throw new MediaGenError("Kling's safety filter declined this shot. Reword it.", "blocked");
-    throw new MediaGenError(`Kling finished without a video (${why}).`);
+    if (/content.?policy|safety|moderation/i.test(why)) throw new MediaGenError("Vueio's safety check declined this shot. Reword it and try again.", "blocked");
+    console.warn(`[kling] finished without a video: ${why}`);
+    throw new MediaGenError("Vueio finished filming but no video came back. Please try again.");
   }
   let file = await fetch(url, { signal: AbortSignal.timeout(300_000) });
   if (file.status === 401 || file.status === 403) file = await fetch(url, { headers: s.headers, signal: AbortSignal.timeout(300_000) });
-  if (!file.ok) throw new MediaGenError(`Downloading the Kling clip failed (${file.status}).`);
+  if (!file.ok) throw new MediaGenError(`Saving the finished clip failed (${file.status}). Please try again.`);
   return Buffer.from(await file.arrayBuffer());
 }
 

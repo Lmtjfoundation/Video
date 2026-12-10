@@ -130,7 +130,13 @@ describe("Azure scene rendering", () => {
       const failed = expect(run).rejects.toThrow(/didn't start/);
       let settled = false;
       run.catch(() => {}).finally(() => (settled = true));
-      for (let i = 0; i < 40 && !settled; i++) await vi.advanceTimersByTimeAsync(15_000);
+      // Keyframes and uploads run on real threads before the wait starts: keep stepping the clock (yielding to them
+      // between steps) until the render gives up, rather than a fixed count that a busy machine can run through first.
+      const until = performance.now() + 25_000;
+      while (!settled && performance.now() < until) {
+        await vi.advanceTimersByTimeAsync(15_000);
+        await new Promise((r) => setImmediate(r));
+      }
       await failed;
     } finally {
       vi.useRealTimers();

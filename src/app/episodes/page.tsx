@@ -42,12 +42,12 @@ type Gpu = { ready: boolean; queue: number; device: string; quality: string } | 
 
 const READY_LABEL: Record<keyof Data["ready"], string> = {
   gemini: "4K cinema camera",
-  clips: "GPU engine (films in 480p-720p)",
-  pictures: "Azure AI pictures (FLUX.2)",
-  voices: "Azure neural voices",
-  lipsync: "Lip sync (MuseTalk)",
-  ffmpeg: "ffmpeg",
-  python: "Finishing tools (Python, OpenCV)",
+  clips: "Vueio's engine (films in 480p-720p)",
+  pictures: "Vueio pictures",
+  voices: "Vueio voices",
+  lipsync: "Lip sync",
+  ffmpeg: "Video assembly",
+  python: "Finishing tools",
 };
 /** Not needed on their own: either camera films (Gemini or the GPU), and lip sync is a bonus on the GPU's shots. */
 const OPTIONAL = new Set(["lipsync", "gemini", "clips"]);

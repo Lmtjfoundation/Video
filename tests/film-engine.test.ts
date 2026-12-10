@@ -253,7 +253,7 @@ describe.skipIf(!hasFfmpeg)("Film Engine making footage", () => {
       omniGone = true; // Omni not on the key: Veo makes beat two
       await queueSegment("usr_film", cut.id, cut.segments[1].id, 0);
       const done = (await getCut(cut.id))!;
-      expect(done.segments.map((s) => [s.status, s.message])).toEqual([["done", "Filmed with Gemini Omni Flash."], ["done", "Filmed with Gemini Omni Flash."]]);
+      expect(done.segments.map((s) => [s.status, s.message])).toEqual([["done", "Filmed with Vueio Cinematic."], ["done", "Filmed with Vueio Cinematic."]]);
     });
     // Beat one is 4 seconds; each mocked clip is 3 seconds, so a second clip picks up at 3s.
     expect(omni.map((b) => [b.model, b.response_format.aspect_ratio, b.response_format.resolution])).toEqual([["gemini-omni-1.2-flash", "9:16", "720p"], ["gemini-omni-1.2-flash", "9:16", "720p"]]);

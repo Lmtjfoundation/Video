@@ -338,7 +338,7 @@ function SttTab({ info, reload }: { info: Info | null; reload: () => void }) {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[400px_minmax(0,1fr)]">
       <Card className="h-fit">
-        <CardHeader title="Speech to text" subtitle="Every word with its timing, in any language Whisper knows. Free, on Vueio's own server." icon={<Captions className="h-4 w-4" />} />
+        <CardHeader title="Speech to text" subtitle="Every word with its timing, in almost any language. Free, on Vueio's own server." icon={<Captions className="h-4 w-4" />} />
         <div className="grid grid-cols-1 gap-3 p-4">
           <MediaSelect items={items} kinds={["audio", "video"]} value={mediaId} onChange={setMediaId} empty="Upload a recording or video first" />
           <div className="flex items-center gap-2 text-xs text-white/50"><Recorder label="Record now" onSaved={(id) => { reloadMedia(); setMediaId(id); }} /> or pick a file above.</div>
@@ -550,9 +550,9 @@ function PresenterTab({ info }: { info: Info | null }) {
   return (
     <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_420px]">
       <Card className="min-w-0">
-        <CardHeader title="Talking presenter" subtitle="A lifelike presenter says your script, with lips that match every word. Filmed on Azure's GPUs in full HD." icon={<UserRound className="h-4 w-4" />} />
+        <CardHeader title="Talking presenter" subtitle="A lifelike presenter says your script, with lips that match every word. Filmed in full HD." icon={<UserRound className="h-4 w-4" />} />
         <div className="grid grid-cols-1 gap-4 p-5">
-          {data && !ready && <div className="rounded-xl border border-gold-300/30 bg-gold-300/10 p-3 text-xs text-white/75">The talking presenter runs on Azure AI, which isn&apos;t connected yet. The admin adds it in Admin → App settings → Integrations → Azure AI.</div>}
+          {data && !ready && <div className="rounded-xl border border-gold-300/30 bg-gold-300/10 p-3 text-xs text-white/75">The talking presenter isn&apos;t switched on yet. The admin finishes setting it up in Admin → App settings → Integrations.</div>}
           <Field label="What the presenter says"><Textarea rows={5} maxLength={3000} value={script} onChange={(e) => setScript(e.target.value)} placeholder="Welcome to Vueio. Today I'll show you…" /></Field>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
             <Field label="Presenter">

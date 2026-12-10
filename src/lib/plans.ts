@@ -178,6 +178,8 @@ export const CREDIT_COST = {
    * list price (Dec 2026), so 9 credits (18¢), the same margin as Veo.
    */
   klingSecond: 9,
+  /** The same with Kling's own sound and speech: $0.1848 a second (Dec 2026), so 13 credits (26¢). */
+  klingSoundSecond: 13,
   /** A character portrait: one 2K picture plus a short description written from the photo. */
   character: 5,
   explain: 1,
@@ -249,7 +251,8 @@ export const CREDIT_LABEL: Record<CreditAction, string> = {
   veoSecond: "Each second of a Vueio Cinematic scene, 4–8 seconds per scene",
   seedanceSecond: "Each second of a Vueio Cinematic Pro scene (4–8 seconds per scene)",
   wanSecond: "Each second of a Vueio Lite scene (4–8 seconds per scene)",
-  klingSecond: "Each second of a Vueio Cinematic Ultra scene (4–8 seconds per scene)",
+  klingSecond: "Each second of a Vueio Cinematic Ultra scene, or of a silent Vueio Video clip",
+  klingSoundSecond: "Each second of a Vueio Video clip with sound and speech",
   character: "Create a character from a photo or description",
   explain: "Explain a text in plain language (2 credits over 8,000 characters)",
   aiMusic: "AI Music: one track up to 4 minutes, with the license",

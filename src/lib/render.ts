@@ -72,6 +72,9 @@ async function announce(userId: string, post: Post, status: "done" | "failed", m
   }
 }
 
+/** What members see for each engine: Vueio's names, never the model behind it. */
+const VUEIO_ENGINE_NAME: Record<string, string> = { Veo: "Vueio Cinematic", Seedance: "Vueio Cinematic Pro", Wan: "Vueio Lite", Kling: "Vueio Cinematic Ultra" };
+
 /** Renders one video at a time so a burst of requests can't starve the web server of CPU. */
 export function enqueueRender(userId: string, postId: string, credits = 0) {
   inFlight.add(postId);
@@ -583,7 +586,7 @@ async function paintScenes(post: Post, ai: NonNullable<VideoPlan["ai"]>, indexes
           engine === "Kling"
             ? `Filming scene ${i + 1} with Vueio Cinematic Ultra (about 2–5 minutes a clip)…`
             : engine === "Veo" || engine === "Seedance" || engine === "Wan"
-              ? `Animating scene ${i + 1} with ${engine} (about 1–3 minutes a clip)…`
+              ? `Animating scene ${i + 1} with ${VUEIO_ENGINE_NAME[engine]} (about 1–3 minutes a clip)…`
               : `Animating scene ${i + 1} on Vueio's engine (it starts itself if it's asleep, about 3–5 minutes)…`,
       });
       const prompt = `${job.scene.motion || "Subtle, natural movement with a slow cinematic camera move."} ${job.scene.visual}`.slice(0, 1500) + ` Art style: ${ai.look}. Keep the characters exactly as they appear in the starting frame.${isRealisticLook(ai.look) ? " Real people moving naturally: realistic faces, blinking, breathing and natural body weight; no morphing." : ""} No text or captions.`;
@@ -851,8 +854,11 @@ export async function renderVideoPost(userId: string, postId: string, credits = 
       if (same) same.painted = sc.painted;
     }
     fresh.mediaIds = [item.id, ...(fresh.mediaIds ?? []).filter((id) => id !== fresh.render?.mediaId)];
-    const refunded = unused && credits ? ` · ${unused} credits refunded for ${ai ? "scenes Google couldn't make" : "AI scenes replaced by your media"}` : "";
-    const note = aiBlocked ? ` · AI visuals were unavailable (${aiBlocked}), so scenes use stock footage or backgrounds` : "";
+    // The owner sees why AI visuals were missing (to fix the setup); members see Vueio's plain version.
+    const owner = (await getUser(userId))?.role === "admin";
+    const refunded = unused && credits ? ` · ${unused} credits refunded for ${ai ? "scenes that couldn't be made" : "AI scenes replaced by your media"}` : "";
+    const note = aiBlocked ? (owner ? ` · AI visuals were unavailable (${aiBlocked}), so scenes use stock footage or backgrounds` : " · some AI visuals couldn't be made right now, so those scenes use pictures, stock footage or backgrounds") : "";
+    if (aiBlocked && !owner) console.warn(`[render] ${postId}: AI visuals unavailable: ${aiBlocked.slice(0, 300)}`);
     fresh.render = { status: "done", progress: 100, message: `${item.durationSec}s · ${recording ? "your recording" : voice ? "voiceover" : "captions only"}${motionOnly || (ai && isGraphicsLook(ai.look)) ? " · motion graphics" : ai && !aiBlocked ? " · AI visuals" : ""} · ${(bytes.length / 1048576).toFixed(1)} MB${refunded}${note}`.slice(0, 600), mediaId: item.id, updatedAt: nowIso() };
     if (fresh.status === "copy_ready") { fresh.status = "draft"; fresh.error = undefined; }
     await savePost(fresh);

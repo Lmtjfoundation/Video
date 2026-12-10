@@ -194,7 +194,7 @@ export default function StoryStudio() {
                   <input type="file" multiple accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => { uploadImages(e.target.files); e.target.value = ""; }} />
                 </label>
               </div>
-              <p className="text-xs text-white/50">For true stories, Claude sticks to your sources plus well-established facts.</p>
+              <p className="text-xs text-white/50">For true stories, Vueio sticks to your sources plus well-established facts.</p>
             </div>
 
             {longLocked ? (

@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { Copy, Download, Images, Play, Trash2, Upload, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Copy, Download, Images, Play, Send, Trash2, Upload, X } from "lucide-react";
 import { useApp } from "@/lib/store";
 import { api, copyToClipboard } from "@/lib/client";
 import type { MediaItem } from "@/lib/types";
@@ -19,20 +20,44 @@ export default function MediaPage() {
   const [drag, setDrag] = useState(false);
   const [playing, setPlaying] = useState<Item | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
+  const [posting, setPosting] = useState<string | null>(null);
+  const router = useRouter();
 
   const load = useCallback(async () => {
     try {
       const r = await api<{ items: Item[]; usedBytes: number; limitBytes: number }>("/api/media");
-      setItems(r.items);
+      const list = [...r.items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)); // newest first
+      setItems(list);
       setUsed(r.usedBytes);
       setLimit(r.limitBytes);
+      // A link to one video (/media?play=…, e.g. from "Your video is ready") opens it straight away.
+      const want = new URLSearchParams(window.location.search).get("play");
+      const hit = want ? list.find((m) => m.id === want) : undefined;
+      if (hit) {
+        setPlaying(hit);
+        window.history.replaceState(null, "", window.location.pathname); // opened once, not again on the next refresh
+      }
     } catch (e) {
       toast((e as Error).message, "error");
     }
   }, [toast]);
   useEffect(() => {
     load();
+    window.addEventListener("ghostpost:job-done", load);
+    return () => window.removeEventListener("ghostpost:job-done", load);
   }, [load]);
+
+  /** "Post it": a draft post with this video attached, opened to caption and schedule (or send for review). */
+  async function postIt(id: string) {
+    setPosting(id);
+    try {
+      const r = await api<{ href: string }>("/api/media/post", { method: "POST", body: { id } });
+      router.push(r.href);
+    } catch (e) {
+      toast((e as Error).message, "error");
+      setPosting(null);
+    }
+  }
 
   async function upload(files: FileList | File[] | null) {
     if (!files || !files.length) return;
@@ -55,7 +80,7 @@ export default function MediaPage() {
 
   return (
     <>
-      <PageHeader title="Media Library" subtitle="Upload images and videos to attach to posts. Instagram posts use the first attached image." />
+      <PageHeader title="Media Library" subtitle="Everything you make in Vueio lands here, newest first, along with your uploads. Tap a video to watch it, then Post it to caption and schedule it." />
       <Card className="mb-6 p-5">
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2 text-sm">
           <span className="text-white/70">Storage</span>
@@ -102,6 +127,11 @@ export default function MediaPage() {
                 <p className="truncate text-sm text-white" title={m.name}>{m.name}</p>
                 <div className="flex items-center gap-2">
                   <Badge tone={m.kind === "image" ? "violet" : m.kind === "audio" ? "gold" : "sky"}>{m.kind}</Badge>
+                  {m.kind === "video" && (
+                    <button className="text-mint-300 hover:text-mint-200 disabled:opacity-50" title="Post it" aria-label={`Post ${m.name}`} disabled={posting === m.id} onClick={() => postIt(m.id)}>
+                      <Send className="h-3.5 w-3.5" />
+                    </button>
+                  )}
                   <span className="text-xs tabular-nums text-white/50">{mb(m.size)}</span>
                   <button className="ml-auto text-white/50 hover:text-white" title="Copy media ID" onClick={async () => toast((await copyToClipboard(m.id)) ? "Media ID copied" : "Copy blocked", "success")}>
                     <Copy className="h-3.5 w-3.5" />
@@ -135,7 +165,10 @@ export default function MediaPage() {
           <div className="grid grid-cols-1 w-full max-w-3xl gap-3" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-center gap-2">
               <p className="truncate text-sm text-white">{playing.name}</p>
-              <a href={`${playing.url}&dl=${encodeURIComponent(playing.name.replace(/[^A-Za-z0-9._-]/g, "_"))}`} className="ml-auto inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-white/80 ring-1 ring-white/15 hover:text-white">
+              <button type="button" disabled={posting === playing.id} onClick={() => postIt(playing.id)} className="ml-auto inline-flex items-center gap-1.5 rounded-lg bg-mint-400/15 px-2.5 py-1.5 text-xs font-semibold text-mint-200 hover:bg-mint-400/25 disabled:opacity-60">
+                <Send className="h-3.5 w-3.5" /> {posting === playing.id ? "Opening…" : "Post it"}
+              </button>
+              <a href={`${playing.url}&dl=${encodeURIComponent(playing.name.replace(/[^A-Za-z0-9._-]/g, "_"))}`} className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs text-white/80 ring-1 ring-white/15 hover:text-white">
                 <Download className="h-3.5 w-3.5" /> Download
               </a>
               <button className="focus-ring rounded-lg p-1.5 text-white/70 hover:text-white" onClick={() => setPlaying(null)} aria-label="Close"><X className="h-5 w-5" /></button>

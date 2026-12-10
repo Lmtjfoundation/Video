@@ -116,7 +116,7 @@ export default function VideoLab() {
       <PageHeader title="Video Lab" subtitle="Describe a video, from 15 seconds to 1 hour 30 minutes. The AI writes every shot, then films it with real camera moves, depth, effects, voice and music. No GPU needed." />
       {offline && (
         <div className="mb-5 rounded-xl border border-gold-300/30 bg-gold-300/10 p-3 text-sm text-white/80">
-          {!info?.ready.pictures ? "Pictures aren't switched on yet. The admin connects Azure AI in Admin → App settings → Integrations." : "The motion engine isn't installed on this server yet."}
+          {!info?.ready.pictures ? "Pictures aren't switched on yet. The admin finishes setting them up in Admin → App settings → Integrations." : "The motion engine isn't installed on this server yet."}
         </div>
       )}
       <WritersRoomPanel

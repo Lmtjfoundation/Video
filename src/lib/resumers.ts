@@ -9,3 +9,5 @@ registerResumer("video-lab-long", (userId, input) => longVideoJob(userId, input 
 registerResumer("movie-maker", (userId, input) => movieJob(userId, input as RenderInput & { credits: number }));
 import { episodeJob } from "./episode-studio/run";
 registerResumer("episode-studio", (userId, input) => episodeJob(userId, input as { id: string }));
+import { vueioVideoJob, type VueioVideoInput } from "./vueio-video";
+registerResumer("vueio-video", (userId, input) => vueioVideoJob(userId, input as VueioVideoInput & { credits: number }));

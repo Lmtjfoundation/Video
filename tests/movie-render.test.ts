@@ -173,7 +173,9 @@ describe.skipIf(!hasFfmpeg)("rendering a movie with AI pictures and a Gemini cli
         await renderVideoPost("usr_movie_test", post.id, 0);
         const done = await db().get<Post>("posts", post.id);
         expect(done?.render?.status, done?.render?.message).toBe("done");
-        expect(done?.render?.message).toMatch(/AI visuals were unavailable \(This Google model needs billing/);
+        // Members see Vueio's plain note, never the provider's error (the owner sees the reason, to fix the setup).
+        expect(done?.render?.message).toMatch(/some AI visuals couldn't be made right now/);
+        expect(done?.render?.message).not.toMatch(/Google|Gemini|billing/);
         expect(done?.mediaIds?.[0]).toBe(done?.render?.mediaId);
       });
     } finally {

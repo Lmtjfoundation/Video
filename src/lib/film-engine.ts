@@ -36,7 +36,8 @@ export const MAX_SEGMENT_SECONDS = 30;
 export const REF_LIMITS = { image: 30, video: 10, audio: 10 } as const;
 export const FILM_ENGINES = ["own", "gemini", "seedance", "wan", "free"] as const;
 export type FilmEngineId = (typeof FILM_ENGINES)[number];
-export const ENGINE_NAME: Record<FilmEngineId, string> = { own: "Vueio's video engine", gemini: "Gemini Omni Flash", seedance: "Seedance 2.5", wan: "Wan 2.2", free: "the free engine" };
+/** What members see: Vueio's names for each engine, never the model behind it. */
+export const ENGINE_NAME: Record<FilmEngineId, string> = { own: "Vueio's video engine", gemini: "Vueio Cinematic", seedance: "Vueio Cinematic Pro", wan: "Vueio Lite", free: "the free engine" };
 export const FILM_ASPECTS = ["9:16", "16:9", "21:9", "1:1"] as const;
 export type FilmAspect = (typeof FILM_ASPECTS)[number];
 const SIZE: Record<FilmAspect, [number, number]> = { "9:16": [1080, 1920], "16:9": [1920, 1080], "21:9": [1920, 822], "1:1": [1080, 1080] };
