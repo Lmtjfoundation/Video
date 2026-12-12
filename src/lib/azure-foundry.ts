@@ -73,7 +73,7 @@ async function joinRefs(refs: RefImage[]): Promise<{ bytes: Buffer; mime: string
 function fail(status: number, body: string): never {
   const msg = body.slice(0, 300);
   if (status === 401 || status === 403 || status === 404) throw new MediaGenError(`Azure AI couldn't make the picture (${status}): check the endpoint, key and deployment name in Admin. ${msg}`, "config");
-  if (status === 400 && /content|safety|policy|moderat/i.test(body)) throw new MediaGenError("Vueio's safety check declined this picture. Try different wording.", "blocked");
+  if (status === 400 && /content|safety|policy|moderat/i.test(body)) throw new MediaGenError("The AI service's content filter declined this picture. Try different wording.", "blocked");
   throw new Error(`Azure AI picture failed (${status}): ${msg}`);
 }
 

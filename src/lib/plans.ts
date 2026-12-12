@@ -227,6 +227,12 @@ export const CREDIT_COST = {
   /** Film Engine: plan a whole film as Seedance beats with timestamped shot lists, or write one more beat. */
   filmPlan: 4,
   filmBeat: 1,
+  /**
+   * Study a Video: each started minute Azure AI Video Indexer studies with the Advanced preset, which runs both its
+   * video and its audio analysis, and Azure bills both: $0.15 + $0.04 a minute at the list price (Dec 2026), so 14
+   * credits (28¢), the same margin as Veo.
+   */
+  studyMinute: 14,
 } as const;
 export type CreditAction = keyof typeof CREDIT_COST;
 
@@ -277,6 +283,7 @@ export const CREDIT_LABEL: Record<CreditAction, string> = {
   omni4kSecond: "Each second of an Episode Studio episode filmed with the 4K cinema camera",
   filmPlan: "Film Engine: plan a film as beats with timestamped shot lists",
   filmBeat: "Film Engine: write the next beat",
+  studyMinute: "Study a Video: each started minute of a video Azure AI Video Indexer studies",
 };
 
 /**

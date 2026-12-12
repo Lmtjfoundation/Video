@@ -107,7 +107,7 @@ export async function klingClip(o: { prompt: string; start: RefImage; seconds: n
       console.warn(`[kling] Azure refused (${res.status}): ${detail}`);
       throw new MediaGenError("Vueio Video can't reach its camera right now. The admin checks Admin → App settings → Integrations.", "config");
     }
-    if (/content.?policy|safety|moderation/i.test(text)) throw new MediaGenError("Vueio's safety check declined this shot. Reword it and try again.", "blocked");
+    if (/content.?policy|safety|moderation/i.test(text)) throw new MediaGenError("The content filter on Vueio's camera declined this shot. Reword it and try again.", "blocked");
     if ((res.status === 0 || res.status === 429 || res.status >= 500) && tries < 4 && Date.now() < deadline) {
       await sleep(5000 * 2 ** tries);
       continue;
@@ -129,7 +129,7 @@ export async function klingClip(o: { prompt: string; start: RefImage; seconds: n
   const url = out.video?.url;
   if (!url) {
     const why = JSON.stringify(out.detail ?? out).slice(0, 200);
-    if (/content.?policy|safety|moderation/i.test(why)) throw new MediaGenError("Vueio's safety check declined this shot. Reword it and try again.", "blocked");
+    if (/content.?policy|safety|moderation/i.test(why)) throw new MediaGenError("The content filter on Vueio's camera declined this shot. Reword it and try again.", "blocked");
     console.warn(`[kling] finished without a video: ${why}`);
     throw new MediaGenError("Vueio finished filming but no video came back. Please try again.");
   }

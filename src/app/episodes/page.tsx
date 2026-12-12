@@ -8,7 +8,7 @@ import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Selec
 import { cn } from "@/lib/utils";
 import { WritersRoomPanel } from "@/components/writers-room-panel";
 import type { ShowrunnerPackage } from "@/lib/showrunner/doc";
-import type { EpisodeAspect } from "@/lib/episode-studio/plan";
+import { EPISODE_ASPECTS, EPISODE_LENGTHS, type EpisodeAspect } from "@/lib/episode-studio/plan";
 
 type Frame = { id: string; image: string; done: boolean; verdict: string | null };
 type Episode = {
@@ -65,6 +65,20 @@ export default function EpisodeStudio() {
   const [busy, setBusy] = useState(false);
   const [gpu, setGpu] = useState<Gpu | undefined>(undefined);
   const [checking, setChecking] = useState(false);
+
+  // Arriving from Study a Video: the format brief, its length and its frame come in the address. They fill the form
+  // once (checked against the known choices), then leave the address so a reload doesn't fill it again.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const p = q.get("prompt");
+    if (!p) return;
+    setPrompt(p.slice(0, 4000));
+    const l = q.get("length");
+    if (l && Object.prototype.hasOwnProperty.call(EPISODE_LENGTHS, l)) setLength(l);
+    const a = q.get("aspect");
+    if (a && (EPISODE_ASPECTS as readonly string[]).includes(a)) setAspect(a as EpisodeAspect);
+    window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   const load = useCallback(async () => {
     try {

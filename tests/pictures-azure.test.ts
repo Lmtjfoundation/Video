@@ -130,7 +130,7 @@ describe("Pictures on Azure's GPUs (Azure AI Foundry, FLUX Kontext)", () => {
       calls++;
       return new Response('{"error":{"code":"content_filter","message":"The response was filtered due to the prompt triggering Azure OpenAI content management policy."}}', { status: 400 });
     }));
-    await expect(foundryImage({ prompt: "x", aspect: "9:16" })).rejects.toMatchObject({ kind: "blocked", message: expect.stringMatching(/^Vueio's safety check declined this picture/) });
+    await expect(foundryImage({ prompt: "x", aspect: "9:16" })).rejects.toMatchObject({ kind: "blocked", message: expect.stringMatching(/^The AI service's content filter declined this picture/) });
     expect(calls).toBe(1);
   });
 });

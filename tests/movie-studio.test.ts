@@ -139,13 +139,13 @@ describe("talking to Google", () => {
     });
   });
 
-  it("reports a clip the safety check declined, in Vueio's words", async () => {
+  it("reports a clip the AI service's content filter declined", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) =>
       url.endsWith(":predictLongRunning")
         ? json({ name: "op2", done: true, response: { generateVideoResponse: { raiMediaFilteredReasons: ["contains a celebrity"] } } })
         : json({}, 500),
     ));
-    await expect(veoClip({ prompt: "x", start: { mimeType: "image/png", base64: PNG }, aspect: "9:16", seconds: 4 })).rejects.toThrow(/Vueio.s safety check declined this clip: contains a celebrity/);
+    await expect(veoClip({ prompt: "x", start: { mimeType: "image/png", base64: PNG }, aspect: "9:16", seconds: 4 })).rejects.toThrow(/content filter declined this clip: contains a celebrity/);
   });
 });
 

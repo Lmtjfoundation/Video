@@ -279,7 +279,7 @@ describe.skipIf(!hasFfmpeg)("Film Engine making footage", () => {
       await queueSegment("usr_film", cut.id, cut.segments[0].id, 0);
       const seg = (await getCut(cut.id))!.segments[0];
       expect(seg.status).toBe("failed");
-      expect(seg.message).toMatch(/Vueio.s safety check declined/);
+      expect(seg.message).toMatch(/content filter declined/);
     });
   }, 60_000);
 });

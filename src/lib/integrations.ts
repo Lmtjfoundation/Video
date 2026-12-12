@@ -61,6 +61,8 @@ export interface Integrations {
   azureAiTranscribeDeployment?: string;
   /** Kling V3 Pro deployment on the Foundry resource (cinematic video clips); "off" switches Kling off. */
   azureKlingDeployment?: string;
+  /** Azure AI Video Indexer account (/subscriptions/…/providers/Microsoft.VideoIndexer/accounts/…): Study a Video. */
+  videoIndexerResourceId?: string;
   /** Azure OpenAI image deployment for scene keyframes (e.g. gpt-image-1.5); FLUX.2 on Azure Foundry when empty. */
   azureAiKeyframeDeployment?: string;
   /** Storage account of the Azure scene renderer (azure/scene-render); switches scene rendering on Azure GPUs on. */

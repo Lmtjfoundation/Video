@@ -1,5 +1,5 @@
 import { CINEMATIC_PAGES, MOTION_ONLY } from "./product";
-import { Activity, AudioLines, BookOpenText, CalendarDays, Clapperboard, Code2, Compass, CreditCard, Feather, Film, FlaskConical, Flame, FolderOpen, Images, LayoutDashboard, Library, Lightbulb, ListVideo, MessageSquare, MessagesSquare, Mic, Music2, Palette, Rocket, ScrollText, Settings, Share2, ShieldCheck, Sparkles, UserRound, Video, Wand2, Workflow } from "lucide-react";
+import { Activity, AudioLines, BookOpenText, CalendarDays, Clapperboard, Code2, Compass, CreditCard, Feather, Film, FlaskConical, Flame, FolderOpen, Images, LayoutDashboard, Library, Lightbulb, ListVideo, MessageSquare, MessagesSquare, Mic, Music2, Palette, Rocket, ScanSearch, ScrollText, Settings, Share2, ShieldCheck, Sparkles, UserRound, Video, Wand2, Workflow } from "lucide-react";
 
 export type Tool = { href: string; label: string; blurb: string; icon: typeof Activity; badge?: "pending" | "review"; group?: string };
 export type Section = { key: string; href: string; label: string; short: string; blurb: string; icon: typeof Activity; tools: Tool[]; admin?: boolean };
@@ -31,6 +31,7 @@ export const SECTIONS: Section[] = [
       { group: "Movies & series", href: "/movies", label: "Movie Studio", icon: Film, blurb: "Longer films, scene by scene." },
       { group: "Movies & series", href: "/director", label: "Director", icon: MessagesSquare, blurb: "Talk through a shot list and let the AI direct it." },
       { group: "Movies & series", href: "/film-engine", label: "Film Engine", icon: Clapperboard, blurb: "Camera moves, depth and effects on your pictures." },
+      { group: "Movies & series", href: "/study", label: "Study a Video", icon: ScanSearch, blurb: "Azure AI Video Indexer studies a video you own: its rhythm, hook and shots. Then make an original episode in that format." },
       { group: "Movies & series", href: "/stories", label: "Story Studio", icon: BookOpenText, blurb: "Turn an idea into a story, then into posts or videos." },
       // Sound & video tools.
       { group: "Sound & video tools", href: "/video-tools", label: "Video Tools", icon: Video, blurb: "Trim, caption, resize, restyle and relight videos." },

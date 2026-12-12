@@ -19,7 +19,7 @@ STORY
 - Original fiction only: invent every character, place name and business. No real people, celebrities, brands, songs or existing franchises.
 - Expand the idea into a clear title, logline, genre and tone, visual aesthetic, colour palette and lighting, and pacing.
 - Structure it as beats (cold open / hook first, then the story, ending on a button or a cliffhanger). Every beat is one scene made of short, focused shots of ${SHOT_SECONDS.min}–${SHOT_SECONDS.max} seconds each, so every clip stays sharp and controllable.
-- Violence and danger are implied, never graphic: show the before, the reaction and the aftermath. No gore, no sexual content, no minors in danger.
+- Action and violence can be on screen the way a theatrical action film or crime drama shows them: a gun drawn and fired, a punch landing in a quick insert, an explosion, a wound and blood. Always in service of the story, in short, focused shots of one clear action each. Never: sexual content or nudity, sexual violence, children or anyone who looks underage hurt or in danger, torture, dismemberment or lingering gore, self-harm, hate symbols or slurs, or how-to detail for weapons, drugs or crimes.
 - Every beat, character detail and shot flows from the one before: one unified production.
 
 CHARACTERS (the bible)

@@ -308,11 +308,16 @@ def render(film, out, cues_path=None):
             z, tx, ty, par = camera(sc.get("move", "push_in"), u, walk[k])
             if vx is not None:
                 z *= vx.zoom(t)  # punch-in on hits and blasts
-            # 2.5D camera: output pixel -> source pixel, near things (depth ~1) shift more than far ones.
-            cx, cy = Sw / 2 + tx * W, Sh / 2 + ty * H
-            cx, cy, z = float(cx), float(cy), float(z)
-            bx = (cx + (xx - W / 2) / z).astype(np.float32)
-            by = (cy + (yy - H / 2) / z).astype(np.float32)
+            # 2.5D camera: output pixel -> source pixel, near things (depth ~1) shift more than far ones. The camera
+            # frames and zooms toward the scene's focus (where its subject is), so a face near the top of a picture stays
+            # in shot through push-ins and punch-ins. The window keeps a margin inside the picture for the parallax.
+            z = float(z)
+            vw, vh = W / z, H / z
+            mgx, mgy = min(0.04 * W, (Sw - vw) / 2), min(0.04 * H, (Sh - vh) / 2)
+            x0 = min(max(fcx * (Sw - vw) + tx * W, mgx), Sw - vw - mgx)
+            y0 = min(max(fcy * (Sh - vh) + ty * H, mgy), Sh - vh - mgy)
+            bx = (x0 + xx / z).astype(np.float32)
+            by = (y0 + yy / z).astype(np.float32)
             d = cv2.remap(dep, bx, by, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT) - 0.5
             drift = (u - 0.5) * 2
             mx = bx - par * W * d * (0.6 * drift + (tx * 6))

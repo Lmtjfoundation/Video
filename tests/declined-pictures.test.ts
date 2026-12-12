@@ -20,7 +20,7 @@ describe("a picture the safety check declines doesn't stop the film", () => {
     const ref = { mimeType: "image/png", base64: "cG5n" };
     const third = async (p: { prompt: string; refs?: unknown[] }) => {
       asked.push(p);
-      if (asked.length < 3) throw new MediaGenError("Vueio's safety check declined this picture. Try different wording.", "blocked");
+      if (asked.length < 3) throw new MediaGenError("The AI service's content filter declined this picture. Try different wording.", "blocked");
       return { bytes: Buffer.from("picture") };
     };
     const bytes = await scenePicture(scene("A man with a gun counts drug money in a smoky back room"), { look: "Gritty 1970s film. Rex: scarred face", plainLook: "Gritty 1970s film", refs: [ref] }, third);

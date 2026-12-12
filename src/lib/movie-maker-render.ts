@@ -81,7 +81,7 @@ const TOUCHY = /\b(blood(y|ied)?|gore|gun(s|fire|shots?)?|pistols?|rifles?|weapo
 export const soften = (text: string) => text.replace(TOUCHY, "").replace(/\s+([,.;:!?])/g, "$1").replace(/\s{2,}/g, " ").trim();
 
 /**
- * A scene's picture. When the safety check declines it, it's tried again with gentler wording and no reference photos,
+ * A scene's picture. When the AI service's content filter declines it, it's tried again with gentler wording and no reference photos,
  * then as a shot of the place alone with no one in it. Null when all three are declined; any other problem (no picture
  * maker set up, an outage) stops the film as before, with the credits refunded.
  */
@@ -181,7 +181,7 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
       const made = await Promise.all(images.map((f, i) => (declined.includes(i) ? false : exists(f))));
       for (const i of declined) {
         const from = nearestMade(made, i);
-        if (from < 0) throw new MediaGenError("Vueio's safety check declined every picture in this film. Reword the idea (or pick different characters) and try again.", "blocked");
+        if (from < 0) throw new MediaGenError("The AI service's content filter declined every picture in this film. Reword the idea (or pick different characters) and try again.", "blocked");
         await writeDone(images[i], await fs.readFile(images[from]));
       }
       console.warn(`[movie] ${declined.length} declined picture${declined.length > 1 ? "s" : ""} borrowed a nearby scene's picture (scenes ${declined.map((i) => i + 1).join(", ")}).`);
