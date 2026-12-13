@@ -1,0 +1,650 @@
+{
+ "name": "Vueio effects demo",
+ "durationInSeconds": 28,
+ "duration": "0:00:28.4",
+ "videos": [
+  {
+   "width": 1080,
+   "height": 1350,
+   "sourceLanguage": "en-US",
+   "insights": {
+    "duration": "0:00:28.4",
+    "sourceLanguage": "en-US",
+    "shots": [
+     {
+      "id": 1,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 1,
+        "instances": [
+         {
+          "thumbnailId": "4b3afce3-a540-46b1-8262-f6b068db6943",
+          "adjustedStart": "0:00:01.1",
+          "adjustedEnd": "0:00:01.1333333",
+          "start": "0:00:01.1",
+          "end": "0:00:01.1333333"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:00",
+        "adjustedEnd": "0:00:04.4",
+        "start": "0:00:00",
+        "end": "0:00:04.4"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 2,
+        "instances": [
+         {
+          "thumbnailId": "a8187db9-9816-4be6-86b5-2b9d50a24317",
+          "adjustedStart": "0:00:04.4333333",
+          "adjustedEnd": "0:00:04.4666667",
+          "start": "0:00:04.4333333",
+          "end": "0:00:04.4666667"
+         }
+        ]
+       },
+       {
+        "id": 3,
+        "instances": [
+         {
+          "thumbnailId": "308e6d22-23ee-4ed2-b713-24cb2f50a9b9",
+          "adjustedStart": "0:00:05.4",
+          "adjustedEnd": "0:00:05.4333333",
+          "start": "0:00:05.4",
+          "end": "0:00:05.4333333"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:04.4",
+        "adjustedEnd": "0:00:08.4",
+        "start": "0:00:04.4",
+        "end": "0:00:08.4"
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "tags": [
+       "CloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 4,
+        "instances": [
+         {
+          "thumbnailId": "cbdc14e3-543e-486e-93f8-74324d5d47ec",
+          "adjustedStart": "0:00:08.4333333",
+          "adjustedEnd": "0:00:08.4666667",
+          "start": "0:00:08.4333333",
+          "end": "0:00:08.4666667"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:08.4",
+        "adjustedEnd": "0:00:09.4333333",
+        "start": "0:00:08.4",
+        "end": "0:00:09.4333333"
+       }
+      ]
+     },
+     {
+      "id": 4,
+      "tags": [
+       "CloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 5,
+        "instances": [
+         {
+          "thumbnailId": "8cb7a064-d085-4b4b-b72d-766459efb70d",
+          "adjustedStart": "0:00:09.6666667",
+          "adjustedEnd": "0:00:09.7",
+          "start": "0:00:09.6666667",
+          "end": "0:00:09.7"
+         }
+        ]
+       },
+       {
+        "id": 6,
+        "instances": [
+         {
+          "thumbnailId": "8610ec37-6f41-4521-a52c-e45ea362ea26",
+          "adjustedStart": "0:00:09.8666667",
+          "adjustedEnd": "0:00:09.9",
+          "start": "0:00:09.8666667",
+          "end": "0:00:09.9"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:09.4333333",
+        "adjustedEnd": "0:00:13",
+        "start": "0:00:09.4333333",
+        "end": "0:00:13"
+       }
+      ]
+     },
+     {
+      "id": 5,
+      "tags": [
+       "CloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 7,
+        "instances": [
+         {
+          "thumbnailId": "2779995c-6e47-4a93-8842-9e266c337a6e",
+          "adjustedStart": "0:00:13.0333333",
+          "adjustedEnd": "0:00:13.0666667",
+          "start": "0:00:13.0333333",
+          "end": "0:00:13.0666667"
+         }
+        ]
+       },
+       {
+        "id": 8,
+        "instances": [
+         {
+          "thumbnailId": "8fbd9745-1487-4742-b37b-d027cb3343d7",
+          "adjustedStart": "0:00:13.1333333",
+          "adjustedEnd": "0:00:13.1666667",
+          "start": "0:00:13.1333333",
+          "end": "0:00:13.1666667"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:13",
+        "adjustedEnd": "0:00:17",
+        "start": "0:00:13",
+        "end": "0:00:17"
+       }
+      ]
+     },
+     {
+      "id": 6,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 9,
+        "instances": [
+         {
+          "thumbnailId": "a8307f38-25a0-42be-9922-234b6a053ffa",
+          "adjustedStart": "0:00:17.1",
+          "adjustedEnd": "0:00:17.1333333",
+          "start": "0:00:17.1",
+          "end": "0:00:17.1333333"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:17",
+        "adjustedEnd": "0:00:20.6",
+        "start": "0:00:17",
+        "end": "0:00:20.6"
+       }
+      ]
+     },
+     {
+      "id": 7,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 10,
+        "instances": [
+         {
+          "thumbnailId": "45c66989-0c20-4b3d-a8b6-778cc56bd357",
+          "adjustedStart": "0:00:20.7",
+          "adjustedEnd": "0:00:20.7333333",
+          "start": "0:00:20.7",
+          "end": "0:00:20.7333333"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:20.6",
+        "adjustedEnd": "0:00:21.6666667",
+        "start": "0:00:20.6",
+        "end": "0:00:21.6666667"
+       }
+      ]
+     },
+     {
+      "id": 8,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 11,
+        "instances": [
+         {
+          "thumbnailId": "7ed60165-2e7b-4775-8ced-73d648cfb07a",
+          "adjustedStart": "0:00:21.9333333",
+          "adjustedEnd": "0:00:21.9666667",
+          "start": "0:00:21.9333333",
+          "end": "0:00:21.9666667"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:21.6666667",
+        "adjustedEnd": "0:00:24.4",
+        "start": "0:00:21.6666667",
+        "end": "0:00:24.4"
+       }
+      ]
+     },
+     {
+      "id": 9,
+      "tags": [
+       "ExtremeCloseUp",
+       "CenterFace"
+      ],
+      "keyFrames": [
+       {
+        "id": 12,
+        "instances": [
+         {
+          "thumbnailId": "eb48d1aa-7d13-4e10-adc7-78edcf3c185d",
+          "adjustedStart": "0:00:24.5",
+          "adjustedEnd": "0:00:24.5333333",
+          "start": "0:00:24.5",
+          "end": "0:00:24.5333333"
+         }
+        ]
+       }
+      ],
+      "instances": [
+       {
+        "adjustedStart": "0:00:24.4",
+        "adjustedEnd": "0:00:28.4",
+        "start": "0:00:24.4",
+        "end": "0:00:28.4"
+       }
+      ]
+     }
+    ],
+    "scenes": [
+     {
+      "id": 1,
+      "instances": [
+       {
+        "adjustedStart": "0:00:00",
+        "adjustedEnd": "0:00:08.4",
+        "start": "0:00:00",
+        "end": "0:00:08.4"
+       }
+      ]
+     },
+     {
+      "id": 2,
+      "instances": [
+       {
+        "adjustedStart": "0:00:08.4",
+        "adjustedEnd": "0:00:09.4333333",
+        "start": "0:00:08.4",
+        "end": "0:00:09.4333333"
+       }
+      ]
+     },
+     {
+      "id": 3,
+      "instances": [
+       {
+        "adjustedStart": "0:00:09.4333333",
+        "adjustedEnd": "0:00:13",
+        "start": "0:00:09.4333333",
+        "end": "0:00:13"
+       }
+      ]
+     },
+     {
+      "id": 4,
+      "instances": [
+       {
+        "adjustedStart": "0:00:13",
+        "adjustedEnd": "0:00:28.4",
+        "start": "0:00:13",
+        "end": "0:00:28.4"
+       }
+      ]
+     }
+    ],
+    "ocr": [
+     {
+      "text": "FICTION",
+      "instances": [
+       {
+        "start": "0:00:00",
+        "end": "0:00:28.3"
+       }
+      ]
+     },
+     {
+      "text": "Lightning + smoke",
+      "instances": [
+       {
+        "start": "0:00:00.2666667",
+        "end": "0:00:04.3"
+       }
+      ]
+     },
+     {
+      "text": "Gunfire",
+      "instances": [
+       {
+        "start": "0:00:04.8",
+        "end": "0:00:08.3"
+       }
+      ]
+     },
+     {
+      "text": "Explosion",
+      "instances": [
+       {
+        "start": "0:00:08.8",
+        "end": "0:00:12.8333333"
+       }
+      ]
+     },
+     {
+      "text": "Fire",
+      "instances": [
+       {
+        "start": "0:00:13.3333333",
+        "end": "0:00:16.8333333"
+       }
+      ]
+     },
+     {
+      "text": "Sparks",
+      "instances": [
+       {
+        "start": "0:00:17.3333333",
+        "end": "0:00:20.5666667"
+       }
+      ]
+     },
+     {
+      "text": "Impact + blood",
+      "instances": [
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:24.3"
+       }
+      ]
+     },
+     {
+      "text": "Blood drips",
+      "instances": [
+       {
+        "start": "0:00:24.8",
+        "end": "0:00:28.3"
+       }
+      ]
+     }
+    ],
+    "audioEffects": [
+     {
+      "id": 0,
+      "type": "GunshotOrExplosion",
+      "instances": [
+       {
+        "confidence": 0.6837,
+        "adjustedStart": "0:00:00",
+        "adjustedEnd": "0:00:04.5",
+        "start": "0:00:00",
+        "end": "0:00:04.5"
+       },
+       {
+        "confidence": 0.7163,
+        "adjustedStart": "0:00:07.5",
+        "adjustedEnd": "0:00:11",
+        "start": "0:00:07.5",
+        "end": "0:00:11"
+       },
+       {
+        "confidence": 0.6885,
+        "adjustedStart": "0:00:17",
+        "adjustedEnd": "0:00:20",
+        "start": "0:00:17",
+        "end": "0:00:20"
+       },
+       {
+        "confidence": 0.5154,
+        "adjustedStart": "0:00:23",
+        "adjustedEnd": "0:00:25.5",
+        "start": "0:00:23",
+        "end": "0:00:25.5"
+       }
+      ]
+     }
+    ],
+    "keywords": [
+     {
+      "id": 1,
+      "text": "fire",
+      "confidence": 0.6211,
+      "language": "en-US",
+      "instances": [
+       {
+        "adjustedStart": "0:00:04.8",
+        "adjustedEnd": "0:00:08.3",
+        "start": "0:00:04.8",
+        "end": "0:00:08.3"
+       },
+       {
+        "adjustedStart": "0:00:13.3333333",
+        "adjustedEnd": "0:00:16.8333333",
+        "start": "0:00:13.3333333",
+        "end": "0:00:16.8333333"
+       }
+      ]
+     }
+    ],
+    "labels": [
+     {
+      "name": "human face",
+      "instances": [
+       {
+        "start": "0:00:00",
+        "end": "0:00:16.8333333"
+       },
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:21.6333333"
+       },
+       {
+        "start": "0:00:22.4",
+        "end": "0:00:23.2333333"
+       },
+       {
+        "start": "0:00:23.7333333",
+        "end": "0:00:23.7666667"
+       },
+       {
+        "start": "0:00:24.5333333",
+        "end": "0:00:28.3"
+       }
+      ]
+     },
+     {
+      "name": "person",
+      "instances": [
+       {
+        "start": "0:00:04.5333333",
+        "end": "0:00:16.8333333"
+       },
+       {
+        "start": "0:00:24.5333333",
+        "end": "0:00:28.3"
+       }
+      ]
+     },
+     {
+      "name": "man",
+      "instances": [
+       {
+        "start": "0:00:07.2",
+        "end": "0:00:07.5"
+       }
+      ]
+     },
+     {
+      "name": "clothing",
+      "instances": [
+       {
+        "start": "0:00:08.5333333",
+        "end": "0:00:12.8333333"
+       },
+       {
+        "start": "0:00:24.8",
+        "end": "0:00:26.7"
+       },
+       {
+        "start": "0:00:27.4666667",
+        "end": "0:00:28.0333333"
+       }
+      ]
+     },
+     {
+      "name": "smile",
+      "instances": [
+       {
+        "start": "0:00:09.6",
+        "end": "0:00:09.9"
+       },
+       {
+        "start": "0:00:10.4",
+        "end": "0:00:10.4333333"
+       }
+      ]
+     },
+     {
+      "name": "portrait",
+      "instances": [
+       {
+        "start": "0:00:13.0666667",
+        "end": "0:00:13.1"
+       },
+       {
+        "start": "0:00:24.5333333",
+        "end": "0:00:25.1"
+       }
+      ]
+     },
+     {
+      "name": "eyelash",
+      "instances": [
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:21.6333333"
+       },
+       {
+        "start": "0:00:22.1333333",
+        "end": "0:00:22.1666667"
+       },
+       {
+        "start": "0:00:22.6666667",
+        "end": "0:00:22.9666667"
+       }
+      ]
+     },
+     {
+      "name": "lipstick",
+      "instances": [
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:24.3"
+       }
+      ]
+     },
+     {
+      "name": "cosmetics",
+      "instances": [
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:20.8333333"
+       },
+       {
+        "start": "0:00:21.8666667",
+        "end": "0:00:22.4333333"
+       },
+       {
+        "start": "0:00:23.2",
+        "end": "0:00:23.2333333"
+       }
+      ]
+     },
+     {
+      "name": "lip",
+      "instances": [
+       {
+        "start": "0:00:20.8",
+        "end": "0:00:20.8333333"
+       }
+      ]
+     },
+     {
+      "name": "toiletry",
+      "instances": [
+       {
+        "start": "0:00:21.8666667",
+        "end": "0:00:22.4333333"
+       },
+       {
+        "start": "0:00:22.9333333",
+        "end": "0:00:23.2333333"
+       }
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

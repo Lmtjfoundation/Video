@@ -14,5 +14,10 @@ export const GET = authed(async (req) => {
   if (!row?.value?.study?.shots?.some((s) => s.thumb === t)) return fail("Key frame not found.", 404);
   const res = await keyFrame(id, t);
   if (!res.ok) return fail("Video Indexer didn't return this key frame.", 502);
-  return new Response(await res.arrayBuffer(), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } });
+  const full = Buffer.from(await res.arrayBuffer());
+  // Key frames arrive at the video's full size (about 125 KB each); the page shows them 96–160 px wide.
+  const small = await import("sharp")
+    .then(({ default: sharp }) => sharp(full).resize({ width: 320, withoutEnlargement: true }).jpeg({ quality: 80, mozjpeg: true }).toBuffer())
+    .catch(() => full);
+  return new Response(new Uint8Array(small), { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400" } });
 });

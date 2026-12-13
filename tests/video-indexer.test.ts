@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -88,6 +88,23 @@ describe("Study a Video: reading Video Indexer's insights", () => {
     expect(brief).toContain("laughter");
     expect(brief).toContain("positive overall, joy");
     for (const leak of ["Marcus", "money", "Behind the stage", "SAVE THE REC", "Season 1, Episode 6", "rec center", "Save the Rec"]) expect(brief, leak).not.toContain(leak);
+  });
+
+  it("reads a real Video Indexer index (Vueio's 28-second effects demo, Advanced preset)", async () => {
+    const { studyFrom, formatBrief, plainName } = await import("@/lib/video-study");
+    const s = studyFrom(JSON.parse(readFileSync("tests/fixtures/video-indexer-effects-demo.json", "utf8")));
+    expect(s).toMatchObject({ duration: 28, width: 1080, height: 1350, language: "en-US", scenes: 4, cutsPerMinute: 17.1, hook: 4.4, firstLine: null, wordsPerMinute: null });
+    expect(s.shots).toHaveLength(9);
+    expect(s.shots.every((x) => x.thumb)).toBe(true); // every shot has a key frame
+    expect(s.shotSizes).toEqual({ closeUp: 1, medium: 0, wide: 0 });
+    expect(s.sounds).toEqual(["Gunshot or explosion"]);
+    expect(s.onScreenText.length).toBeGreaterThan(0);
+    const brief = formatBrief(s);
+    expect(brief).toContain("- Shot sizes: 100% close-ups.");
+    expect(brief).toContain("- Sound: gunshot or explosion.");
+    expect(brief).not.toMatch(/\b0% /); // no empty shot sizes
+    for (const leak of ["FICTION", "Lightning", "Gunfire", "Blood drips"]) expect(brief, leak).not.toContain(leak); // its on-screen words stay out
+    expect([plainName("GunshotOrExplosion"), plainName("Joy"), plainName("crowd_noise")]).toEqual(["Gunshot or explosion", "Joy", "Crowd noise"]);
   });
 
   it("picks the Episode Studio length and frame closest to the reference", async () => {

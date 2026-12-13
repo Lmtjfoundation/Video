@@ -61,6 +61,11 @@ export function secs(t: unknown): number {
 }
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Video Indexer's CamelCase names as words: "GunshotOrExplosion" → "Gunshot or explosion". */
+export const plainName = (name: string) => {
+  const w = name.replace(/([a-z])([A-Z])/g, "$1 $2").replace(/_/g, " ").trim().toLowerCase();
+  return w.charAt(0).toUpperCase() + w.slice(1);
+};
 const uniq = (xs: string[]) => [...new Set(xs.map((x) => x.trim()).filter(Boolean))];
 type Instances = { instances?: { start?: string; end?: string }[] };
 const spans = (x: Instances | undefined) => (x?.instances ?? []).map((i) => ({ start: secs(i.start), end: secs(i.end) }));
@@ -140,8 +145,8 @@ export function studyFrom(raw: unknown): VideoStudy {
     topics: uniq((ins.topics ?? []).filter((t) => t.iabName || t.iptcName).sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)).map((t) => (t.iabName || t.iptcName || "").split("/").pop() ?? "")).slice(0, 8),
     keywords: uniq((ins.keywords ?? []).sort((a, b) => (b.confidence ?? 0) - (a.confidence ?? 0)).map((k) => k.text ?? "")).slice(0, 12),
     labels: uniq((ins.labels ?? []).sort((a, b) => spans(b).length - spans(a).length).map((l) => l.name ?? "")).slice(0, 12),
-    sounds: uniq((ins.audioEffects ?? []).map((a) => a.type ?? "").filter((t) => !/^silence$/i.test(t))),
-    emotions: uniq((ins.emotions ?? []).sort((a, b) => total(b) - total(a)).map((e) => e.type ?? "")),
+    sounds: uniq((ins.audioEffects ?? []).map((a) => a.type ?? "").filter((t) => t && !/^silence$/i.test(t)).map(plainName)),
+    emotions: uniq((ins.emotions ?? []).sort((a, b) => total(b) - total(a)).map((e) => e.type ?? "").filter(Boolean).map(plainName)),
     sentiment,
   };
 }
@@ -160,7 +165,8 @@ export function formatBrief(s: VideoStudy): string {
   if (s.shots.length > 1) out.push(`- Rhythm: ${s.shots.length} shots, ${s.avgShot}s each on average (shortest ${s.minShot}s, longest ${s.maxShot}s), about ${Math.round(s.cutsPerMinute)} cuts a minute.`);
   if (s.hook) out.push(`- Hook: the first shot holds ${s.hook}s${s.firstLine !== null ? `; the first line is spoken at ${s.firstLine}s` : "; nobody speaks in the opening"}.`);
   const sizes = s.shotSizes;
-  if (sizes.closeUp + sizes.medium + sizes.wide > 0) out.push(`- Shot sizes: ${pct(sizes.closeUp)} close-ups, ${pct(sizes.medium)} medium shots, ${pct(sizes.wide)} wide shots.`);
+  const mix = [[sizes.closeUp, "close-ups"], [sizes.medium, "medium shots"], [sizes.wide, "wide shots"]].filter(([n]) => (n as number) > 0).map(([n, what]) => `${pct(n as number)} ${what}`);
+  if (mix.length) out.push(`- Shot sizes: ${mix.join(", ")}.`);
   if (s.lines.length) out.push(`- Dialogue: ${s.speakers || 1} speaker${s.speakers === 1 ? "" : "s"}, about ${s.wordsPerMinute ?? 0} words a minute, ${s.lines.length} lines in all.`);
   if (s.onScreenText.length) out.push(`- On-screen text: ${s.onScreenText.length} moment${s.onScreenText.length === 1 ? "" : "s"} of text on screen${s.episodeCards ? ", including series title cards (season and episode)" : ""}.`);
   if (s.sounds.length) out.push(`- Sound: ${s.sounds.slice(0, 6).join(", ").toLowerCase()}.`);
