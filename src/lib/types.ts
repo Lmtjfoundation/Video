@@ -67,6 +67,8 @@ export interface Post {
   mediaIds?: string[];
   /** Mature (18+) post — X only, never auto-published */
   mature?: boolean;
+  /** Carries a Mature (18+) video (MediaItem.mature): shown with an 18+ badge, never auto-published, on any platform. */
+  matureMedia?: boolean;
   /** "claude-batch" when Claude wrote it in a scheduled cloud session and the app imported it; "trend-autopilot" when Trend Autopilot wrote it */
   source?: "claude-batch" | "trend-autopilot";
   /** Content genre (src/lib/genres.ts), e.g. "black_america" */
@@ -208,6 +210,10 @@ export interface Settings {
   matureX: boolean;
   /** User confirmed their X account has "Mark media you post as containing sensitive material" turned on */
   xSensitiveConfirmed: boolean;
+  /** Mature (18+) videos (src/lib/mature-video.ts): Episode Studio and the Writers Room may write TV-drama romance and innuendo. Never nudity or sex on screen; mature videos are never auto-posted. */
+  matureVideo: boolean;
+  /** When this member confirmed they're 18 or older to turn on mature videos (set by the server, never by the page). */
+  matureVideoAdultAt?: string;
   /** Videos are faceless (voiceover + visuals, nobody on camera). On by default. */
   faceless: boolean;
   /** Email me when a long job (a movie, a video render) finishes. */
@@ -256,6 +262,8 @@ export interface MediaItem {
   durationSec?: number;
   /** Where the file was downloaded from, so one remote video is stored once and shared by several posts */
   sourceUrl?: string;
+  /** A Mature (18+) video from Episode Studio (src/lib/mature-video.ts): shown with an 18+ badge, never posted automatically. */
+  mature?: boolean;
 }
 
 export interface Story {

@@ -78,6 +78,8 @@ export interface EpisodeRecord {
   source?: ShowrunnerPackage;
   /** Theater: the studio name on the opening title. */
   studio?: string;
+  /** A Mature (18+) video (src/lib/mature-video.ts): written with the mature rules, checked for nudity, never auto-posted. */
+  mature?: boolean;
   /** Shots dropped because their picture couldn't be made (e.g. a safety filter), so the episode still finishes. */
   dropped?: string[];
   mediaId?: string;
@@ -108,8 +110,8 @@ async function save(r: EpisodeRecord) {
   await kvSet(row(r.id), r);
 }
 
-export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine; source?: ShowrunnerPackage; studio?: string }): Promise<EpisodeRecord> {
-  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, source: o.source, studio: isTheater(o.aspect) ? o.studio : undefined, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
+export async function newEpisode(owner: string, o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; credits: number; engine?: FilmEngine; source?: ShowrunnerPackage; studio?: string; mature?: boolean }): Promise<EpisodeRecord> {
+  const r: EpisodeRecord = { id: uid(), owner, prompt: o.prompt.trim().slice(0, 4000), length: o.length, aspect: o.aspect, engine: o.engine, source: o.source, studio: isTheater(o.aspect) ? o.studio : undefined, mature: o.mature || undefined, step: "queued", message: STEP_LABEL.queued, progress: 0, clips: {}, credits: o.credits, createdAt: nowIso(), updatedAt: nowIso() };
   await save(r);
   const ids = (await kvGet<string[]>(INDEX)) ?? [];
   await kvSet(INDEX, [r.id, ...ids.filter((x) => x !== r.id)].slice(0, 50));
@@ -159,25 +161,29 @@ async function strip(clip: string, out: string) {
   await runCmd("ffmpeg", ["-v", "error", "-y", "-i", clip, "-vf", `fps=6/${d.toFixed(3)},scale=-2:300,tile=6x1`, "-frames:v", "1", "-q:v", "5", out], 120_000);
 }
 
+/** Added to the shot check of a Mature (18+) video: its romance is filmed clothed, so any nudity rejects the take. */
+const MATURE_CHECK =
+  ' This is a Mature (18+) drama: romance is allowed, nudity is not. Also add "nudity": true if any frame shows bare breasts, buttocks or genitals, see-through clothing, or sexual activity; otherwise "nudity": false. Clothed people kissing or lying in bed under covers are fine.';
+
 /**
  * Claude looks at six frames of a shot and says whether it's usable. Only clear defects count: melted or distorted
  * faces, a person turning into someone else, broken hands in focus, the action not happening. Null when no visual
  * check is available (the shot is then judged on the numbers alone).
  */
-async function visualCheck(plan: EpisodePlan, shot: Shot, clip: string, dir: string): Promise<{ ok: boolean; problem: string } | null> {
+async function visualCheck(plan: EpisodePlan, shot: Shot, clip: string, dir: string): Promise<{ ok: boolean; problem: string; nudity?: boolean } | null> {
   const file = path.join(dir, `${shot.id}.strip.jpg`);
   try {
     await strip(clip, file);
     const who = shot.cast.map((k) => plan.cast.find((c) => c.key === k)).filter(Boolean).map((c) => `${c!.key}: ${c!.look}`).join("; ");
-    const r = await claudeJson<{ ok?: boolean; problem?: string }>({
-      system: "You check shots from an AI video model for a drama series. Be practical: motion blur, small background glitches and imperfect detail are fine. Reject only clear defects a viewer would notice: a melted, smeared or distorted face; one person morphing into another or two faces merging; extra or broken limbs or hands in focus; a person's identity changing; the shot frozen like a still photo; the described action plainly not happening. Answer JSON {\"ok\": true|false, \"problem\": \"one short sentence, empty if ok\"}.",
+    const r = await claudeJson<{ ok?: boolean; problem?: string; nudity?: boolean }>({
+      system: "You check shots from an AI video model for a drama series. Be practical: motion blur, small background glitches and imperfect detail are fine. Reject only clear defects a viewer would notice: a melted, smeared or distorted face; one person morphing into another or two faces merging; extra or broken limbs or hands in focus; a person's identity changing; the shot frozen like a still photo; the described action plainly not happening. Answer JSON {\"ok\": true|false, \"problem\": \"one short sentence, empty if ok\"}." + (plan.mature ? MATURE_CHECK : ""),
       user: `Six frames in order from one shot. Intended action: ${shot.motion}${who ? `\nPeople: ${who}` : ""}`,
       images: [{ mediaType: "image/jpeg", base64: (await fs.readFile(file)).toString("base64") }],
       maxTokens: 300,
       temperature: 0,
       json: true,
     });
-    return { ok: r.ok !== false, problem: String(r.problem ?? "").slice(0, 200) };
+    return { ok: r.ok !== false, problem: String(r.problem ?? "").slice(0, 200), nudity: plan.mature ? r.nudity === true : undefined };
   } catch (e) {
     console.warn(`[episodes] visual check skipped for ${shot.id}: ${(e as Error).message.slice(0, 160)}`);
     return null;
@@ -228,10 +234,12 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
     }
     if (!r.plan) {
       await step("planning", "Writing the episode: cast, script and shot list…", 2);
-      r.plan = await writeEpisodePlan({ prompt: r.prompt, length: r.length, aspect: r.aspect, maxShot });
+      r.plan = await writeEpisodePlan({ prompt: r.prompt, length: r.length, aspect: r.aspect, maxShot, mature: r.mature });
       await save(r);
       await log("info", "generate", `Episode Studio planned “${r.plan.series}: ${r.plan.title}” (${allShots(r.plan).length} shots)`);
     }
+    // A mature video keeps everyone clothed in every picture and clip (see stillPrompt, negativeFor).
+    if (r.mature) r.plan.mature = true;
     const plan = r.plan;
 
     // 2 · Cast portraits: one reference per character, so every picture keeps the same face.
@@ -360,7 +368,7 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
 
     // 10 · Into the Media Library.
     if (!r.mediaId) {
-      const item = await storeFilePath(r.owner, { name: `${plan.series} - ${plan.title}.mp4`.replace(/[\\/:*?"<>|]/g, ""), type: "video/mp4", path: out });
+      const item = await storeFilePath(r.owner, { name: `${plan.series} - ${plan.title}.mp4`.replace(/[\\/:*?"<>|]/g, ""), type: "video/mp4", path: out }, { mature: !!plan.mature });
       r.mediaId = item.id;
     }
     await step("done", `“${plan.title}” is ready: ${Math.round(tl.total)} seconds, ${allShots(plan).length} shots.`, 100);
@@ -394,7 +402,7 @@ async function film(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: stri
     const still = await fs.readFile(path.join(dir, "stills", `${id}.png`));
     c.job = await ownClipSubmit({
       prompt: motionPrompt(s, c.attempts),
-      negative: negativeFor(s),
+      negative: negativeFor(s, !!plan.mature),
       start: { bytes: still, mime: still[0] === 0xff ? "image/jpeg" : "image/png" },
       aspect: filmAspect(r.aspect),
       seconds: Math.min(maxSeconds, (tl.clips[id] ?? s.seconds) + 0.15),
@@ -469,13 +477,13 @@ async function film(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: stri
       c.job = undefined;
       // The numbers first (a frozen shot reads as a still picture), then a look at the frames.
       const { verdict, problem } = await checkShot(plan, s, tmp, dir);
-      const keep = verdict === "ok" || c.attempts + 1 >= MAX_ATTEMPTS;
+      const { keep, done } = takeDecision(verdict, c.attempts);
       if (keep && (verdict === "ok" || !(await exists(clipFile(id))))) await fs.rename(tmp, clipFile(id));
       else await fs.rm(tmp, { force: true });
       c.attempts++;
       c.verdict = verdict;
       c.note = problem || undefined;
-      c.done = keep;
+      c.done = done;
       await save(r);
     }
     const doneNow = order.filter((id) => r.clips[id].done).length;
@@ -486,7 +494,7 @@ async function film(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: stri
   }
 }
 
-/** The shot's numbers, then Claude's look at its frames: "ok", "frozen" or "broken" (with what's wrong). */
+/** The shot's numbers, then Claude's look at its frames: "ok", "frozen", "broken" (with what's wrong) or, in a mature video, "unsafe" (nudity). */
 async function checkShot(plan: EpisodePlan, s: Shot, clip: string, dir: string): Promise<{ verdict: string; problem: string }> {
   let verdict = "ok";
   try {
@@ -494,9 +502,26 @@ async function checkShot(plan: EpisodePlan, s: Shot, clip: string, dir: string):
   } catch {
     /* no check: keep the shot */
   }
-  if (verdict !== "ok") return { verdict, problem: "" };
-  const v = await visualCheck(plan, s, clip, path.join(dir, "clips"));
-  return v && !v.ok ? { verdict: "broken", problem: v.problem } : { verdict: "ok", problem: "" };
+  // A mature video's frames are always looked at, frozen or not, so no take with nudity is kept.
+  const look = verdict === "ok" || plan.mature ? await visualCheck(plan, s, clip, path.join(dir, "clips")) : null;
+  return shotVerdict(verdict, look);
+}
+
+/** The verdict on a take from its numbers ("ok" or "frozen") and the look at its frames (null when there was none). */
+export function shotVerdict(numbers: string, look: { ok: boolean; problem: string; nudity?: boolean } | null): { verdict: string; problem: string } {
+  if (look?.nudity) return { verdict: "unsafe", problem: "The take showed nudity, so it wasn't used." };
+  if (numbers !== "ok") return { verdict: numbers, problem: "" };
+  return look && !look.ok ? { verdict: "broken", problem: look.problem } : { verdict: "ok", problem: "" };
+}
+
+/**
+ * Whether a take is kept, and whether its shot is finished. A good take always; the last try is kept even when flawed
+ * (moving footage beats a gap), unless it showed nudity: then it's thrown away and a neighbouring shot stands in.
+ */
+export function takeDecision(verdict: string, attemptsBefore: number): { keep: boolean; done: boolean } {
+  const last = attemptsBefore + 1 >= MAX_ATTEMPTS;
+  const keep = verdict === "ok" || (verdict !== "unsafe" && last);
+  return { keep, done: keep || last };
 }
 
 /**
@@ -523,7 +548,7 @@ async function filmOmni(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: 
       const tmp = clipFile(id) + ".new.mp4";
       try {
         const clip = await geminiClip({
-          prompt: omniPrompt(s, c.attempts),
+          prompt: omniPrompt(s, c.attempts, !!plan.mature),
           start: { base64: still.toString("base64"), mimeType: still[0] === 0xff ? "image/jpeg" : "image/png" },
           aspect: filmAspect(r.aspect),
           seconds: Math.ceil((tl.clips[id] ?? s.seconds) + 0.3),
@@ -539,13 +564,13 @@ async function filmOmni(r: EpisodeRecord, plan: EpisodePlan, tl: Timeline, dir: 
         continue;
       }
       const { verdict, problem } = await checkShot(plan, s, tmp, dir);
-      const keep = verdict === "ok" || c.attempts + 1 >= MAX_ATTEMPTS;
+      const { keep, done } = takeDecision(verdict, c.attempts);
       if (keep && (verdict === "ok" || !(await exists(clipFile(id))))) await fs.rename(tmp, clipFile(id));
       else await fs.rm(tmp, { force: true });
       c.attempts++;
       c.verdict = verdict;
       c.note = problem || undefined;
-      c.done = keep;
+      c.done = done;
       await save(r);
     }
     filmed++;

@@ -135,6 +135,8 @@ export interface ShowrunnerPackage {
   locations: SrLocation[];
   pronunciations: { word: string; say: string }[];
   scenes: SrScene[];
+  /** Written in Mature (18+) mode (src/lib/mature-video.ts); the episode filmed from it is mature too. */
+  mature?: boolean;
   createdAt: string;
 }
 

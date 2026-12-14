@@ -349,7 +349,7 @@ function ReviewCard({ row, onDone }: { row: ContentRow; onDone: () => void }) {
       <div className="flex flex-wrap items-center gap-2">
         <PlatformChip platform={p.platform} />
         <StatusBadge status={p.status} />
-        {p.mature && <Badge tone="red">18+ mature</Badge>}
+        {(p.mature || p.matureMedia) && <Badge tone="red">18+ mature</Badge>}
         <span className="text-sm text-white/70">{row.email}</span>
         <span className="ml-auto text-xs text-white/50">{p.scheduledAt ? new Date(p.scheduledAt).toLocaleString() : "No date"}</span>
       </div>

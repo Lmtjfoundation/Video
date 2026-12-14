@@ -12,7 +12,7 @@ import { finalizePost } from "./generate";
 import { describeFlag, historyFlags } from "./compliance";
 import { usePostAllowance } from "./auth";
 import { currentUserId } from "./db";
-import { firstImageUrl, imageUrls, readFile, remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
+import { firstImageUrl, hasMatureMedia, imageUrls, readFile, remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
 import { db } from "./db";
 import type { MediaItem } from "./types";
 import { isProfileCred } from "./facebook-profile";
@@ -174,6 +174,8 @@ async function shareThroughInstagram(post: Post, settings: Settings, userId: str
   }
 }
 
+export const MATURE_VIDEO_WAIT = "Mature (18+) videos are never posted automatically. Watch it, then press Post now.";
+
 async function setWaiting(post: Post, reason: string) {
   if (post.error !== reason) {
     post.error = reason;
@@ -197,6 +199,12 @@ export async function publishOne(post: Post, settings: Settings, manual = false)
 
   if (post.mature && !manual) {
     await setWaiting(post, "Mature posts are never auto-published. Review it and press Post now.");
+    return { outcome: "waiting", message: post.error ?? "" };
+  }
+  // A Mature (18+) video is never posted automatically, on any platform: a person watches it and presses Post now.
+  if (!manual && (await hasMatureMedia(post.mediaIds))) {
+    post.matureMedia = true;
+    await setWaiting(post, MATURE_VIDEO_WAIT);
     return { outcome: "waiting", message: post.error ?? "" };
   }
 

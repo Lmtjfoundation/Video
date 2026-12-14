@@ -262,6 +262,8 @@ export async function publishToCatalog(assetId: string): Promise<LibraryAsset> {
     if (!mediaId) return undefined;
     const m = await db().get<MediaItem>("media", mediaId);
     if (!m) throw new Error("A file of that item is missing.");
+    // Every member sees the catalog, so a Mature (18+) video (opt-in, 18+ only) never goes into it.
+    if (m.mature) throw new Error("Mature (18+) videos can't be published to the catalog, which every member sees.");
     const bytes = await readFile(m);
     return (await asUser(GLOBAL, () => storeFile(GLOBAL, { name: m.name, type: m.type, bytes }, { uncapped: true }))).id;
   };

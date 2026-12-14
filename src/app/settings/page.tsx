@@ -26,6 +26,8 @@ export default function SettingsPage() {
   const [s, setS] = useState<Settings | null>(null);
   const [saving, setSaving] = useState(false);
   const [dirty, setDirty] = useState(false);
+  // Mature (18+) videos: "I'm 18 or older" ticked on this page (sent once with the save that turns the mode on).
+  const [adult, setAdult] = useState(false);
 
   useEffect(() => {
     if (status && !s) setS(status.settings);
@@ -67,9 +69,10 @@ export default function SettingsPage() {
       // Toggles are owned by the Command Center; don't overwrite them from a stale copy.
       const { autopilot, killSwitch, autoReply, ...rest } = s!;
       void autopilot; void killSwitch; void autoReply;
-      const next = await api<Settings>("/api/settings", { method: "PUT", body: rest });
+      const next = await api<Settings>("/api/settings", { method: "PUT", body: { ...rest, ...(adult && rest.matureVideo ? { matureVideoAdult: true } : {}) } });
       setS(next);
       setDirty(false);
+      setAdult(false);
       toast("Settings saved", "success");
       refresh();
     } catch (e) {
@@ -352,6 +355,46 @@ export default function SettingsPage() {
                 <li>• Never put adult content in your X profile photo, header, Lists, Communities or live video.</li>
                 <li>• X restricts creator monetization for sexual or overly suggestive content, so these posts earn less.</li>
                 <li>• The app never writes explicit sexual content or anything involving minors, on any setting.</li>
+              </ul>
+            </div>
+          </Card>
+          <Card className="lg:col-span-2">
+            <CardHeader title="Mature (18+) videos" subtitle="Episode Studio and the Writers Room can write romance the way a TV drama or an R-rated comedy shows it. Never nudity, never sex on screen, never posted automatically." />
+            <div className="grid grid-cols-1 gap-3 p-5">
+              {!s.matureVideoAdultAt && (
+                <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 h-4 w-4 shrink-0 accent-red-400"
+                    checked={adult}
+                    onChange={(e) => {
+                      setAdult(e.target.checked);
+                      if (!e.target.checked && s.matureVideo) set("matureVideo", false);
+                    }}
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-white">I&apos;m 18 or older</span>
+                    <span className="block text-xs text-white/50">Needed to turn on Mature (18+) videos. Vueio records when you confirmed.</span>
+                  </span>
+                </label>
+              )}
+              <div className="flex items-start justify-between gap-4 rounded-xl bg-white/[0.03] p-3.5 ring-1 ring-white/[0.06]">
+                <div>
+                  <p className="text-sm font-medium text-white">Allow Mature (18+) videos</p>
+                  <p className="text-xs text-white/50">
+                    Adds an 18+ switch to Episode Studio and the Writers Room.
+                    {s.matureVideoAdultAt ? ` You confirmed you're 18 or older on ${new Date(s.matureVideoAdultAt).toLocaleDateString()}.` : ""}
+                  </p>
+                </div>
+                <Switch checked={s.matureVideo} onChange={(v) => set("matureVideo", v)} disabled={!s.matureVideoAdultAt && !adult} label="Mature (18+) videos" tone="red" />
+              </div>
+              <ul className="grid grid-cols-1 gap-1.5 text-xs text-white/55">
+                <li>• Allowed: dating, flirting, kissing, a couple waking up under the covers, sex jokes and adult banter in the dialogue.</li>
+                <li>• Never: nudity, sex on screen, anything without consent, or romance involving anyone who is or looks under 18.</li>
+                <li>• Every shot of a mature video is checked, and a take that shows nudity is replaced.</li>
+                <li>• Mature videos carry an 18+ badge and are never posted automatically: you watch each one and press Post now.</li>
+                <li>• The picture and video makers can still turn down a shot. A turned-down shot is left out of the episode.</li>
+                <li>• Each network has its own rules for romance and suggestive videos (TikTok keeps suggestive videos out of For You). Check them before you post.</li>
               </ul>
             </div>
           </Card>

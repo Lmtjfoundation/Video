@@ -1,6 +1,7 @@
 import "server-only";
 import { claudeJson } from "../llm";
 import { DEFAULT_PREMIUM_MODEL } from "../plans";
+import { matureSystem, NEVER_DEFAULT } from "../mature-video";
 import { kvGet, kvSet } from "../repo";
 import { nowIso, uid } from "../utils";
 import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, frameBrief, MOODS, type EpisodeAspect, type EpisodeLength } from "../episode-studio/plan";
@@ -19,7 +20,7 @@ STORY
 - Original fiction only: invent every character, place name and business. No real people, celebrities, brands, songs or existing franchises.
 - Expand the idea into a clear title, logline, genre and tone, visual aesthetic, colour palette and lighting, and pacing.
 - Structure it as beats (cold open / hook first, then the story, ending on a button or a cliffhanger). Every beat is one scene made of short, focused shots of ${SHOT_SECONDS.min}–${SHOT_SECONDS.max} seconds each, so every clip stays sharp and controllable.
-- Action and violence can be on screen the way a theatrical action film or crime drama shows them: a gun drawn and fired, a punch landing in a quick insert, an explosion, a wound and blood. Always in service of the story, in short, focused shots of one clear action each. Never: sexual content or nudity, sexual violence, children or anyone who looks underage hurt or in danger, torture, dismemberment or lingering gore, self-harm, hate symbols or slurs, or how-to detail for weapons, drugs or crimes.
+- Action and violence can be on screen the way a theatrical action film or crime drama shows them: a gun drawn and fired, a punch landing in a quick insert, an explosion, a wound and blood. Always in service of the story, in short, focused shots of one clear action each. ${NEVER_DEFAULT}
 - Every beat, character detail and shot flows from the one before: one unified production.
 
 CHARACTERS (the bible)
@@ -48,15 +49,18 @@ SERIES
 Return ONLY this JSON object:
 {"title", "logline", "genre", "tone", "aesthetic", "palette", "lighting", "pacing", "music", "accent": "#RRGGBB", "series"?: {...}, "narrator": {...} or null, "characters": [...], "locations": [...], "pronunciations": [...], "scenes": [...]}`;
 
-export async function writePackage(o: { prompt: string; kind: ShowrunnerKind; length: EpisodeLength; aspect: EpisodeAspect }): Promise<ShowrunnerPackage> {
+/** `mature`: the member's Mature (18+) video (src/lib/mature-video.ts): TV-drama romance and innuendo, never nudity or sex. */
+export async function writePackage(o: { prompt: string; kind: ShowrunnerKind; length: EpisodeLength; aspect: EpisodeAspect; mature?: boolean }): Promise<ShowrunnerPackage> {
   const lim = EPISODE_LENGTHS[o.length];
   const user =
     `User prompt: ${o.prompt.trim()}\n\n` +
     `Make: ${o.kind === "series" ? "a series, with its pilot episode written in full" : "one complete video"}.\n` +
     `Length: about ${lim.seconds} seconds of screen time, ${lim.minShots} to ${lim.maxShots} shots in all.\n` +
     `Frame: ${frameBrief(o.aspect)}.`;
-  const raw = await claudeJson<unknown>({ system: SYSTEM, user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
-  return normalizePackage(raw, { id: uid(), kind: o.kind, length: o.length, aspect: o.aspect, prompt: o.prompt.trim().slice(0, 4000), createdAt: nowIso() });
+  const raw = await claudeJson<unknown>({ system: matureSystem(SYSTEM, !!o.mature), user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
+  const pkg = normalizePackage(raw, { id: uid(), kind: o.kind, length: o.length, aspect: o.aspect, prompt: o.prompt.trim().slice(0, 4000), createdAt: nowIso() });
+  if (o.mature) pkg.mature = true;
+  return pkg;
 }
 
 export async function listPackages(): Promise<ShowrunnerPackage[]> {

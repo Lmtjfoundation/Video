@@ -139,12 +139,15 @@ export async function renderTemplate(userId: string, o: TemplateInput): Promise<
     const T = r.seconds.toFixed(2);
     const input: string[] = [];
     let base: string;
+    // Over a Mature (18+) video from the Media Library: the result is mature too (never posted automatically).
+    let mature = false;
     if (bg.type === "transparent") {
       input.push("-f", "lavfi", "-i", `color=c=black@0.0:s=${W}x${H}:r=30:d=${T},format=rgba`);
       base = "[0:v]format=rgba";
     } else if (bg.type === "media") {
       const m = await db().get<MediaItem>("media", bg.mediaId);
       if (!m || (m.kind !== "image" && m.kind !== "video")) throw new Error("Choose a picture or video from your Media Library for the background.");
+      mature = !!m.mature;
       const f = path.join(dir, `bg.${m.storagePath.split(".").pop()}`);
       await fs.writeFile(f, await readFile(m));
       input.push(...(m.kind === "image" ? ["-loop", "1", "-t", T, "-i", f] : ["-stream_loop", "-1", "-t", T, "-i", f]));
@@ -160,7 +163,7 @@ export async function renderTemplate(userId: string, o: TemplateInput): Promise<
       : ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart"];
     await runCmd("ffmpeg", ["-hide_banner", "-y", ...input, "-filter_complex", `${base},${r.filter}[v]`, "-map", "[v]", "-t", T, "-an", ...enc, out], 5 * 60_000);
     const def = TEMPLATE_DEFS.find((t) => t.id === o.template)!;
-    return storeFile(userId, { name: `template-${def.id}-${o.aspect.replace(":", "x")}${transparent ? "-overlay.mov" : ".mp4"}`, type: transparent ? "video/quicktime" : "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    return storeFile(userId, { name: `template-${def.id}-${o.aspect.replace(":", "x")}${transparent ? "-overlay.mov" : ".mp4"}`, type: transparent ? "video/quicktime" : "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature });
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

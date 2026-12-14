@@ -2,7 +2,8 @@ import { body, fail, authed, ok } from "@/lib/http-api";
 import { getSettings, log, saveSettings } from "@/lib/repo";
 import { isValidTimeZone } from "@/lib/time";
 import type { Settings } from "@/lib/types";
-import { clamp, uid } from "@/lib/utils";
+import { applyMatureVideoConsent } from "@/lib/mature-video";
+import { clamp, nowIso, uid } from "@/lib/utils";
 import { ABSOLUTE_MAX_POSTS_PER_DAY, planById } from "@/lib/plans";
 import { PLACEMENTS, PLATFORMS } from "@/lib/types";
 
@@ -11,8 +12,13 @@ export const dynamic = "force-dynamic";
 export const GET = authed(async () => ok(await getSettings()));
 
 export const PUT = authed(async (req, user) => {
-  const patch = await body<Partial<Settings>>(req);
+  // matureVideoAdult: the member ticked "I'm 18 or older" for Mature (18+) videos (recorded here, never stored as sent).
+  const patch = await body<Partial<Settings> & { matureVideoAdult?: boolean }>(req);
   const before = await getSettings();
+
+  // Mature (18+) videos turn on only with the member's confirmation that they're 18 or older. The server records when.
+  const consent = applyMatureVideoConsent(patch, before, nowIso());
+  if (consent) return fail(consent);
 
   if (patch.timezone && !isValidTimeZone(patch.timezone)) return fail("Unknown timezone (use an IANA name like America/Chicago).");
   const plan = planById(user.plan);
@@ -57,6 +63,9 @@ export const PUT = authed(async (req, user) => {
   }
   if (patch.matureX !== undefined && patch.matureX !== before.matureX) {
     await log("warn", "safety", `Mature (18+) mode for X ${patch.matureX ? "ON — posts stay non-explicit and need manual publishing" : "OFF"}`, { platform: "x" });
+  }
+  if (patch.matureVideo !== undefined && patch.matureVideo !== before.matureVideo) {
+    await log("warn", "safety", `Mature (18+) videos ${patch.matureVideo ? "ON — romance and innuendo allowed, never nudity or sex; mature videos are never posted automatically" : "OFF"}`, { adultConfirmedAt: next.matureVideoAdultAt ?? null });
   }
   if (patch.autoPost && patch.autoPost.enabled !== before.autoPost.enabled) {
     await log("info", "system", `Post automatically ${patch.autoPost.enabled ? "ON — new posts publish as soon as they're written (videos as soon as they're rendered)" : "OFF"}`);

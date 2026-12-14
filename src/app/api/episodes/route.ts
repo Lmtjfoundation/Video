@@ -4,6 +4,7 @@ import { authed, body, fail, ok } from "@/lib/http-api";
 import { spendCredits } from "@/lib/auth";
 import { azureSpeechReady } from "@/lib/azure-speech";
 import { foundryReady } from "@/lib/azure-foundry";
+import { getSettings } from "@/lib/repo";
 import { mediaKey } from "@/lib/gemini-media";
 import { startJob } from "@/lib/jobs";
 import { signedUrl } from "@/lib/media";
@@ -42,6 +43,7 @@ async function view(r: EpisodeRecord, userId: string) {
     length: r.length,
     aspect: r.aspect,
     engine: r.engine ?? null,
+    mature: !!r.mature,
     step: r.step,
     stepLabel: STEP_LABEL[r.step],
     message: r.message,
@@ -80,7 +82,7 @@ export const GET = authed(async (_req, user) => {
   });
 });
 
-type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine; showrunnerId?: string; studio?: string };
+type Body = { action?: "create" | "resume" | "delete" | "gpu"; id?: string; prompt?: string; length?: EpisodeLength; aspect?: EpisodeAspect; engine?: FilmEngine; showrunnerId?: string; studio?: string; mature?: boolean };
 
 export const POST = authed(async (req, user) => {
   const b = await body<Body>(req);
@@ -119,6 +121,12 @@ export const POST = authed(async (req, user) => {
   const prompt = source ? `${source.title}: ${source.logline || source.prompt}` : (b.prompt ?? "").trim();
   if (!source && prompt.length < 12) return fail("Describe the series in a sentence or two: who, where, and what goes wrong.");
   if (prompt.length > 4000) return fail("Keep the premise under 4,000 characters.");
+  // Mature (18+): only for a member who turned it on in Settings (after confirming they're 18 or older). A Writers Room
+  // package written in mature mode is filmed as mature.
+  const mature = source ? !!source.mature : b.mature === true;
+  if (mature && !(await getSettings()).matureVideo) {
+    return fail(source ? "This package was written as a Mature (18+) video. Turn on Mature (18+) videos in Settings → Voice & mature mode to film it." : "Turn on Mature (18+) videos in Settings → Voice & mature mode first.", 403);
+  }
   const length: EpisodeLength = source ? lengthForShots(allSrShots(source).length) : b.length && b.length in EPISODE_LENGTHS ? b.length : "short";
   const aspect: EpisodeAspect = source ? source.aspect : b.aspect && (EPISODE_ASPECTS as readonly string[]).includes(b.aspect) ? b.aspect : "9:16";
   const [hasGemini, hasGpu] = await Promise.all([mediaKey().then((k) => !!k, () => false), engineFor("clips").then((e) => !!e, () => false)]);
@@ -134,7 +142,7 @@ export const POST = authed(async (req, user) => {
   if (missing.length) return fail(`Episode Studio needs: ${missing.join("; ")}.`);
   const credits = cost(length, engine);
   await spendCredits(user.id, credits);
-  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine, source: source ?? undefined, studio: cleanStudio(b.studio) });
+  const r = await newEpisode(user.id, { prompt, length, aspect, credits, engine, source: source ?? undefined, studio: cleanStudio(b.studio), mature });
   await startJob(user.id, { kind: "film", title: prompt.slice(0, 60), resume: { kind: "episode-studio", input: { id: r.id } } }, episodeJob(user.id, { id: r.id }));
   return ok({ episode: await view(r, user.id) });
 });

@@ -7,8 +7,9 @@ import { cn } from "@/lib/utils";
 import { Badge, Button, Card, CardHeader, Field, Select, Textarea } from "@/components/ui";
 import { allSrShots, lockedLook, shotPrompt, toMarkdown, totalSeconds, type ShowrunnerKind, type ShowrunnerPackage } from "@/lib/showrunner/doc";
 import type { EpisodeAspect } from "@/lib/episode-studio/plan";
+import { MatureVideoSwitch, useMatureVideoOn } from "@/components/mature-video-switch";
 
-type Summary = { id: string; kind: ShowrunnerKind; title: string; logline: string; shots: number; seconds: number; aspect: string; createdAt: string };
+type Summary = { id: string; kind: ShowrunnerKind; title: string; logline: string; shots: number; seconds: number; aspect: string; mature?: boolean; createdAt: string };
 type Info = { packages: Summary[]; lengths: { id: string; label: string; credits: { video: number; series: number } }[]; max: number };
 export type WritersRoomAction = { label: string; icon?: React.ReactNode; run: (p: ShowrunnerPackage) => void | Promise<void> };
 
@@ -29,6 +30,8 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
   const [pkg, setPkg] = useState<ShowrunnerPackage | null>(null);
   const [tab, setTab] = useState(0);
   const [busy, setBusy] = useState<"" | "write" | "open" | string>("");
+  const [mature, setMature] = useState(false);
+  const matureOn = useMatureVideoOn();
 
   const load = useCallback(() => api<Info>("/api/showrunner").then(setInfo).catch((e) => toast((e as Error).message, "error")), [toast]);
   useEffect(() => {
@@ -40,7 +43,7 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
   async function write() {
     setBusy("write");
     try {
-      const r = await api<{ package: ShowrunnerPackage }>("/api/showrunner", { body: { action: "write", prompt: prompt.trim() || seed?.trim() || "", kind, length, aspect } });
+      const r = await api<{ package: ShowrunnerPackage }>("/api/showrunner", { body: { action: "write", prompt: prompt.trim() || seed?.trim() || "", kind, length, aspect, ...(matureOn && mature ? { mature: true } : {}) } });
       setPkg(r.package);
       setTab(0);
       toast(`“${r.package.title}” is written: ${allSrShots(r.package).length} shots.`, "success");
@@ -123,6 +126,7 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
             </Select>
           </Field>
         </div>
+        <MatureVideoSwitch checked={mature} onChange={setMature} />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="text-xs text-white/55">{credits ? `${credits} credits` : ""}</p>
           <Button variant="primary" loading={busy === "write"} disabled={!ready || !!busy} onClick={write}>
@@ -137,7 +141,7 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
               {info.packages.slice(0, 12).map((s) => (
                 <span key={s.id} className={cn("inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-xs", pkg?.id === s.id ? "border-mint-300/60 bg-mint-300/10 text-white" : "border-white/10 text-white/75")}>
                   <button type="button" className="hover:text-white" onClick={() => open(s.id)} disabled={!!busy} title={s.logline}>
-                    {s.title} · {s.shots} shots{s.kind === "series" ? " · series" : ""}
+                    {s.title} · {s.shots} shots{s.kind === "series" ? " · series" : ""}{s.mature ? " · 18+" : ""}
                   </button>
                   <button type="button" className="text-white/55 hover:text-red-300" onClick={() => remove(s.id)} aria-label={`Delete ${s.title}`}>
                     <Trash2 className="h-3 w-3" aria-hidden />
@@ -159,6 +163,7 @@ export function WritersRoomPanel({ defaultKind, seed, actions = [], className }:
                   <Badge>{allSrShots(pkg).length} shots</Badge>
                   <Badge>about {Math.round(totalSeconds(pkg))} s</Badge>
                   <Badge>{pkg.aspect}</Badge>
+                  {pkg.mature && <Badge tone="red">18+</Badge>}
                 </div>
               </div>
               <div className="flex flex-wrap gap-2">

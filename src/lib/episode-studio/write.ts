@@ -1,6 +1,7 @@
 import "server-only";
 import { claudeJson } from "../llm";
 import { DEFAULT_PREMIUM_MODEL } from "../plans";
+import { matureSystem, NEVER_DEFAULT } from "../mature-video";
 import { CAMERA_MOVES } from "../showrunner/doc";
 import { ACTING_STYLES, EPISODE_FX, EPISODE_LENGTHS, EPISODE_TRANSITIONS, EPISODE_VOICES, frameBrief, MOODS, normalizePlan, type EpisodeAspect, type EpisodeLength, type EpisodePlan } from "./plan";
 
@@ -14,7 +15,7 @@ const SYSTEM = (maxShot: number) => `You are the showrunner, writer and director
 STORY
 - Original fiction only: invent every character, place name and business. No real people, celebrities, brands, songs or existing franchises.
 - Structure: a gripping cold open (the hook), then a title card, then the story in beats, ending on a cliffhanger. Then optionally a "next" card teasing the next episode.
-- Action and violence can be on screen the way a theatrical action film or crime drama shows them: a gun drawn and fired, a punch landing in a quick insert, an explosion, a wound and blood. Always in service of the story, and filmed within the SHOTS rules below (one clear action per shot). Never: sexual content or nudity, sexual violence, children or anyone who looks underage hurt or in danger, torture, dismemberment or lingering gore, self-harm, hate symbols or slurs, or how-to detail for weapons, drugs or crimes.
+- Action and violence can be on screen the way a theatrical action film or crime drama shows them: a gun drawn and fired, a punch landing in a quick insert, an explosion, a wound and blood. Always in service of the story, and filmed within the SHOTS rules below (one clear action per shot). ${NEVER_DEFAULT}
 
 CAST
 - 2 to 6 characters (1 to 4 for a teaser). Each gets: key (short uppercase handle, e.g. LOCS), name (full name, nickname in quotes), label (caption speaker label), role (short line for the name tag, e.g. "21 · THE LEADER"), look, voice, rate.
@@ -54,12 +55,13 @@ PRONUNCIATION
 Return ONLY this JSON object:
 {"series": "...", "title": "...", "logline": "...", "look": "...", "accent": "#E8C470", "narrator": {"voice": "...", "rate": "+0%"} or null, "cast": [...], "beats": [...], "music": "...", "say": [...]}`;
 
-export async function writeEpisodePlan(o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; maxShot: number }): Promise<EpisodePlan> {
+/** `mature`: the member's Mature (18+) video (src/lib/mature-video.ts): TV-drama romance and innuendo, never nudity or sex. */
+export async function writeEpisodePlan(o: { prompt: string; length: EpisodeLength; aspect: EpisodeAspect; maxShot: number; mature?: boolean }): Promise<EpisodePlan> {
   const lim = EPISODE_LENGTHS[o.length];
   const user =
     `Prompt: ${o.prompt.trim()}\n\n` +
     `Length: about ${lim.seconds} seconds, ${lim.minShots} to ${lim.maxShots} shots in all.\n` +
     `Frame: ${frameBrief(o.aspect)}.`;
-  const raw = await claudeJson<unknown>({ system: SYSTEM(o.maxShot), user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
+  const raw = await claudeJson<unknown>({ system: matureSystem(SYSTEM(o.maxShot), !!o.mature), user, maxTokens: 16_000, temperature: 0.8, model: DEFAULT_PREMIUM_MODEL, json: true });
   return normalizePlan(raw, o.length, o.maxShot);
 }

@@ -159,6 +159,23 @@ describe("Library and AI Studio", () => {
     });
   });
 
+  it("never publishes a Mature (18+) item to the catalog every member sees", async () => {
+    vi.stubGlobal("fetch", fakeEngine().fetchFn);
+    process.env.VIDEO_ENGINE_URL = "https://gpu.example";
+    process.env.VIDEO_ENGINE_TOKEN = "engine-token";
+    const { asUser, db } = await import("@/lib/db");
+    const { makeSfx } = await import("@/lib/sound-studio");
+    const lib = await import("@/lib/library");
+    const admin = "usr_admin_mature";
+    await asUser(admin, async () => {
+      const sfx = await makeSfx(admin, { prompt: "A door clicks shut", seconds: 2, category: "Foley" });
+      const item = await db().get<import("@/lib/types").MediaItem>("media", sfx.mediaId);
+      await db().upsert("media", { ...item!, mature: true });
+      await expect(lib.publishToCatalog(sfx.id)).rejects.toThrow(/Mature \(18\+\) videos can't be published to the catalog/);
+      expect(await lib.catalog()).toEqual([]);
+    });
+  });
+
   it("fills the shared catalog from the recipe list without repeating recipes", async () => {
     const engine = fakeEngine();
     vi.stubGlobal("fetch", engine.fetchFn);

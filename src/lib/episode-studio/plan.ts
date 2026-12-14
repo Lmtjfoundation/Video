@@ -5,6 +5,8 @@
  * server calls, so it runs in tests and in the browser.
  */
 
+import { MATURE_NEGATIVE, MATURE_PICTURE_RULE } from "../mature-video";
+
 export const EPISODE_ASPECTS = ["9:16", "16:9", "2.39:1"] as const;
 export type EpisodeAspect = (typeof EPISODE_ASPECTS)[number];
 
@@ -164,6 +166,8 @@ export interface EpisodePlan {
   music: string;
   /** How the voices say hard names and places ("Treme" → "truh-MAY"); captions keep the real spelling. */
   say?: Pronunciation[];
+  /** A Mature (18+) video (src/lib/mature-video.ts): every picture and clip keeps everyone clothed. */
+  mature?: boolean;
 }
 
 export interface Pronunciation {
@@ -315,12 +319,12 @@ export function stillPrompt(plan: EpisodePlan, shot: Shot, aspect?: EpisodeAspec
     .filter(Boolean)
     .join(". ");
   const scope = aspect && isTheater(aspect) ? ` ${SCOPE_FRAMING}` : "";
-  return `${shot.still}. ${people ? `${people}. Keep each person's exact face and wardrobe from their reference image. ` : ""}${plan.look}.${scope} No text, no watermark, no captions.`;
+  return `${shot.still}. ${people ? `${people}. Keep each person's exact face and wardrobe from their reference image. ` : ""}${plan.look}.${scope}${plan.mature ? ` ${MATURE_PICTURE_RULE}` : ""} No text, no watermark, no captions.`;
 }
 
 /** A cast member's reference portrait prompt. */
 export const portraitPrompt = (plan: EpisodePlan, c: CastMember) =>
-  `Cinematic portrait of ${c.look}, chest-up, facing the camera, neutral expression, soft key light, plain dark background, sharp focus on the face. ${plan.look}. No text, no watermark.`;
+  `Cinematic portrait of ${c.look}, chest-up, facing the camera, neutral expression, soft key light, plain dark background, sharp focus on the face. ${plan.look}.${plan.mature ? ` ${MATURE_PICTURE_RULE}` : ""} No text, no watermark.`;
 
 /** The attempt that asks for the simplest motion there is, so a shot that keeps failing still comes back as footage. */
 export const LAST_RESORT_TAKE = 3;
@@ -334,9 +338,11 @@ export const motionPrompt = (shot: Shot, retake = 0) =>
  * The prompt for Gemini Omni, which has no negative prompt: the motion, what to avoid, and the sound (replaced by the
  * episode's own mix, so ambience only). A talking shot asks for natural speech movement on the speaker's face.
  */
-export const omniPrompt = (shot: Shot, retake = 0) =>
-  `${motionPrompt(shot, retake)}${shot.talking && retake < LAST_RESORT_TAKE ? " The person speaking talks naturally, lips and jaw moving with the words." : ""} Avoid: ${negativeFor(shot)}. Sound: natural ambience only, no music.`;
+export const omniPrompt = (shot: Shot, retake = 0, mature = false) =>
+  `${motionPrompt(shot, retake)}${shot.talking && retake < LAST_RESORT_TAKE ? " The person speaking talks naturally, lips and jaw moving with the words." : ""}${mature ? ` ${MATURE_PICTURE_RULE}` : ""} Avoid: ${negativeFor(shot, mature)}. Sound: natural ambience only, no music.`;
 
 export const NEGATIVE =
   "blurry, distorted face, deformed hands, extra fingers, extra limbs, frozen, static, still image, slow motion, text, watermark, subtitles, captions, logo, cartoon, turning around, spinning, morphing, melting face, faces merging, whip pan, speed ramp, crash zoom, chaotic crowd, motion blur smear";
-export const negativeFor = (shot: Shot) => (shot.impacts?.length ? `${NEGATIVE}, muzzle flash, flames, fire, explosion, sparks` : NEGATIVE);
+/** What a clip must not show. A mature video (src/lib/mature-video.ts) also rules out nudity. */
+export const negativeFor = (shot: Shot, mature = false) =>
+  `${shot.impacts?.length ? `${NEGATIVE}, muzzle flash, flames, fire, explosion, sparks` : NEGATIVE}${mature ? `, ${MATURE_NEGATIVE}` : ""}`;

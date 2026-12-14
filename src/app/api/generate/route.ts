@@ -4,6 +4,7 @@ import { credentialStatuses, getSettings, log, savePosts } from "@/lib/repo";
 import type { Format, Pillar, Placement, Platform } from "@/lib/types";
 import { FORMATS, PILLARS, PLACEMENTS, PLATFORMS, VIDEO_VISUALS, type VideoVisuals } from "@/lib/types";
 import { autoPublish } from "@/lib/publisher";
+import { hasMatureMedia } from "@/lib/media";
 import { clamp } from "@/lib/utils";
 import { withCredits } from "@/lib/credits";
 import { CREDIT_COST } from "@/lib/plans";
@@ -78,6 +79,7 @@ export const POST = authed(async (req: Request, user) => {
         ),
       );
       if (fromBank && mediaIds?.length) videos.forEach((p) => (p.mediaIds = mediaIds));
+      if (mediaIds?.length && (await hasMatureMedia(mediaIds))) videos.forEach((p) => (p.matureMedia = true));
       for (const v of videos) {
         if (v.video && b.voiceover === false) v.video.voiceover = false;
         if (v.video && VIDEO_VISUALS.includes(b.visuals as VideoVisuals)) v.video.visuals = b.visuals;
@@ -113,7 +115,14 @@ export const POST = authed(async (req: Request, user) => {
     ),
   );
   if (b.imageUrl) posts.forEach((p) => (p.imageUrl = b.imageUrl));
-  if (Array.isArray(b.mediaIds) && b.mediaIds.length) posts.forEach((p) => (p.mediaIds = b.mediaIds!.slice(0, 10)));
+  if (Array.isArray(b.mediaIds) && b.mediaIds.length) {
+    const ids = b.mediaIds.slice(0, 10);
+    const matureMedia = await hasMatureMedia(ids);
+    posts.forEach((p) => {
+      p.mediaIds = ids;
+      if (matureMedia) p.matureMedia = true;
+    });
+  }
   if (placement) posts.forEach((p) => (p.placement = placement));
   if (account) posts.forEach((p) => (p.account = account));
   await savePosts(posts);

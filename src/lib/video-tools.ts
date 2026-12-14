@@ -301,7 +301,8 @@ export async function musicVideo(userId: string, o: MusicVideoInput, deps: { hea
       } else parts.push(await segment(dir, i, { file: pic, still: true }, len, W, H));
     }
     const out = await join(dir, parts, audio, cuts.at(-1)!);
-    return storeFile(userId, { name: `music-video-${slug(song.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    // A song taken from a Mature (18+) video keeps its mark: the music video is never posted automatically either.
+    return storeFile(userId, { name: `music-video-${slug(song.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!song.mature });
   });
 }
 
@@ -348,6 +349,7 @@ export async function editVideo(userId: string, o: VideoEditInput): Promise<Medi
       "-vf", `scale=${W}:${H}:force_original_aspect_ratio=increase:flags=lanczos,crop=${W}:${H},fps=30,setsar=1`, "-map", "0:v", ...(hasSound ? ["-map", "1:a", "-c:a", "aac", "-b:a", "192k"] : []),
       "-t", len.toFixed(3), "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
     ]);
-    return storeFile(userId, { name: `edit-${o.task}-${slug(v.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    // An edit of a Mature (18+) video is mature too (never posted automatically).
+    return storeFile(userId, { name: `edit-${o.task}-${slug(v.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!v.mature });
   });
 }

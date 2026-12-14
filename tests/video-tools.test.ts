@@ -145,6 +145,27 @@ describe("video tools", () => {
       expect(probe(e, "stream=codec_type").split("\n")).toEqual(["video", "audio"]); // the clip's own sound is kept
       expect(probe(e, "stream=width,height", ["-select_streams", "v:0"])).toBe("1920,1080");
       expect(videoEditCredits(3.2)).toBe(4 * CREDIT_COST.editSecond);
+      expect(out.mature).toBeUndefined();
+      expect(edited.mature).toBeUndefined();
+    });
+  });
+
+  it("keeps the Mature (18+) mark on an edit or a music video made from a mature video", { timeout: 180_000 }, async () => {
+    const m = media();
+    vi.stubGlobal("fetch", fakeEngine(m).fetchFn);
+    process.env.VIDEO_ENGINE_URL = "https://gpu.example";
+    process.env.VIDEO_ENGINE_TOKEN = "t";
+    const { asUser } = await import("@/lib/db");
+    const { storeFile } = await import("@/lib/media");
+    const { musicVideo, editVideo } = await import("@/lib/video-tools");
+    const user = "usr_vt3";
+    await asUser(user, async () => {
+      const hot = await storeFile(user, { name: "late checkout.mp4", type: "video/mp4", bytes: m.talk }, { mature: true });
+      const edited = await editVideo(user, { task: "inpaint", videoId: hot.id, prompt: "an empty street", box: [0.1, 0.1, 0.3, 0.3] });
+      expect(edited.mature).toBe(true);
+      const song = await storeFile(user, { name: "late checkout song.wav", type: "audio/wav", bytes: m.song }, { mature: true });
+      const mv = await musicVideo(user, { audioId: song.id, idea: "Neon city at night", aspect: "16:9", motion: "pictures" }, { hear: async () => [] });
+      expect(mv.mature).toBe(true);
     });
   });
 });

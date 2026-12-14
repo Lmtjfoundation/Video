@@ -1,6 +1,7 @@
 import { body, fail, authed, ok } from "@/lib/http-api";
 import { credentialStatuses, deletePost, getPost, getSettings, listPosts, log, savePost } from "@/lib/repo";
 import { finalizePost } from "@/lib/generate";
+import { hasMatureMedia } from "@/lib/media";
 import { zonedToUtc, localParts } from "@/lib/time";
 import { PLACEMENTS, type Post, type PostStatus } from "@/lib/types";
 
@@ -48,7 +49,11 @@ export const PATCH = authed(async (req, user) => {
   }
   if (Array.isArray(patch.hashtags)) post.hashtags = patch.hashtags.map(String).filter(Boolean);
   if (patch.offerId !== undefined) post.offerId = patch.offerId || null;
-  if (Array.isArray(patch.mediaIds)) post.mediaIds = patch.mediaIds.map(String).slice(0, 10);
+  if (Array.isArray(patch.mediaIds)) {
+    post.mediaIds = patch.mediaIds.map(String).slice(0, 10);
+    // A Mature (18+) video is marked 18+ and is never posted automatically (src/lib/publisher.ts).
+    post.matureMedia = (await hasMatureMedia(post.mediaIds)) || undefined;
+  }
   if (typeof patch.mature === "boolean") post.mature = patch.mature && post.platform === "x";
   if (patch.placement !== undefined) {
     if (!(PLACEMENTS as readonly string[]).includes(patch.placement)) return fail("Choose Auto, Reel, Feed or Story.");

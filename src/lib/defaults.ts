@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultReplyMode: "auto",
   matureX: false,
   xSensitiveConfirmed: false,
+  matureVideo: false,
   faceless: true,
   notifyEmail: true,
   genres: ["trending", "black_america", "money", "tech_ai"],

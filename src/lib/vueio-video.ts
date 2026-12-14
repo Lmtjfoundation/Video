@@ -117,7 +117,7 @@ export async function recentVueioVideos(userId: string, limit = 12) {
 }
 
 /** A draft post with a video from the Media Library attached, for the person to caption, schedule and (if needed) send to review. */
-export function videoToPost(item: Pick<MediaItem, "id" | "name">, o: { platform?: string; caption?: string }, settings: Settings): Post {
+export function videoToPost(item: Pick<MediaItem, "id" | "name" | "mature">, o: { platform?: string; caption?: string }, settings: Settings): Post {
   const platform: Platform = PLATFORMS.includes(o.platform as Platform) && o.platform !== "webhook" ? (o.platform as Platform) : "tiktok";
   const caption = (o.caption ?? "").trim().slice(0, 2000);
   const title = caption.split(/\n/)[0].slice(0, 120) || item.name.replace(/\.[a-z0-9]+$/i, "").replace(new RegExp(`^${VIDEO_PREFIX}`), "").replace(/-[a-z0-9]+$/, "").replace(/-/g, " ").trim() || "New video";
@@ -133,6 +133,8 @@ export function videoToPost(item: Pick<MediaItem, "id" | "name">, o: { platform?
     hashtags: [],
     offerId: null,
     mediaIds: [item.id],
+    // A Mature (18+) video: badged 18+ and never posted automatically (src/lib/publisher.ts).
+    ...(item.mature ? { matureMedia: true } : {}),
     status: "draft",
     moneyScore: 0,
     revenue: { low: 0, high: 0, basis: "" },

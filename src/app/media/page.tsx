@@ -127,6 +127,7 @@ export default function MediaPage() {
                 <p className="truncate text-sm text-white" title={m.name}>{m.name}</p>
                 <div className="flex items-center gap-2">
                   <Badge tone={m.kind === "image" ? "violet" : m.kind === "audio" ? "gold" : "sky"}>{m.kind}</Badge>
+                  {m.mature && <Badge tone="red">18+</Badge>}
                   {m.kind === "video" && (
                     <button className="text-mint-300 hover:text-mint-200 disabled:opacity-50" title="Post it" aria-label={`Post ${m.name}`} disabled={posting === m.id} onClick={() => postIt(m.id)}>
                       <Send className="h-3.5 w-3.5" />

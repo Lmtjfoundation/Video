@@ -7,6 +7,7 @@ import { jobStarted } from "@/lib/jobs-client";
 import { Badge, Button, Card, CardHeader, Empty, Field, Input, PageHeader, Select, Textarea } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { WritersRoomPanel } from "@/components/writers-room-panel";
+import { MatureVideoSwitch, useMatureVideoOn } from "@/components/mature-video-switch";
 import type { ShowrunnerPackage } from "@/lib/showrunner/doc";
 import { EPISODE_ASPECTS, EPISODE_LENGTHS, type EpisodeAspect } from "@/lib/episode-studio/plan";
 
@@ -17,6 +18,7 @@ type Episode = {
   length: string;
   aspect: EpisodeAspect;
   engine: "gemini" | "own" | null;
+  mature: boolean;
   step: string;
   stepLabel: string;
   message: string;
@@ -63,6 +65,8 @@ export default function EpisodeStudio() {
   const theater = aspect === "2.39:1";
   const [engine, setEngine] = useState<"gemini" | "own" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [mature, setMature] = useState(false);
+  const matureOn = useMatureVideoOn();
   const [gpu, setGpu] = useState<Gpu | undefined>(undefined);
   const [checking, setChecking] = useState(false);
 
@@ -111,7 +115,7 @@ export default function EpisodeStudio() {
   async function make() {
     setBusy(true);
     try {
-      await api("/api/episodes", { body: { action: "create", prompt, length, aspect, engine: camera, ...(theater && studio.trim() ? { studio } : {}) } });
+      await api("/api/episodes", { body: { action: "create", prompt, length, aspect, engine: camera, ...(theater && studio.trim() ? { studio } : {}), ...(matureOn && mature ? { mature: true } : {}) } });
       jobStarted();
       setPrompt("");
       toast("Episode started. It keeps going if you leave this page; the jobs tray shows each step.", "success");
@@ -214,6 +218,7 @@ export default function EpisodeStudio() {
                 </Field>
               </div>
             )}
+            <MatureVideoSwitch checked={mature} onChange={setMature} />
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p className="text-xs text-white/50">
                 {chosen ? `4K · up to ${chosen.shots} shots · ${credits.toLocaleString()} credits (refunded if it stops)` : ""}
@@ -278,6 +283,7 @@ export default function EpisodeStudio() {
                 <Badge tone={e.step === "done" ? "mint" : e.step === "failed" ? "red" : "sky"}>{e.stepLabel}</Badge>
                 <Badge>{e.aspect === "2.39:1" ? "Theater 2.39:1" : e.aspect}</Badge>
                 {e.engine === "gemini" && <Badge tone="sky">4K cinema camera</Badge>}
+                {e.mature && <Badge tone="red">18+</Badge>}
                 {e.step === "failed" && (
                   <Button size="sm" onClick={() => act("resume", e.id)}>
                     <RotateCcw className="h-3.5 w-3.5" /> Resume

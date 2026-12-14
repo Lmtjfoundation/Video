@@ -844,6 +844,8 @@ export async function renderVideoPost(userId: string, postId: string, credits = 
     const slug = (post.hook || "video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "video";
     const item = await storeFile(userId, { name: `${slug}.mp4`, type: "video/mp4", bytes }, { uncapped: true });
     item.rendered = true;
+    // Made from a Mature (18+) video: the result is mature too (never posted automatically).
+    if (media.some((m) => m.mature)) item.mature = true;
     item.durationSec = Math.round(await mediaDuration(out));
     await db().upsert("media", item);
 

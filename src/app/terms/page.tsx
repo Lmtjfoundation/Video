@@ -82,8 +82,10 @@ export default async function TermsPage() {
         <li>access other people&apos;s accounts, probe or disrupt the Service, upload malware, or resell the Service without our written permission.</li>
       </ul>
       <p>
-        The optional mature mode is limited to non-explicit content on X, must follow X&apos;s rules (including marking sensitive media), and is for adults only. We may
-        remove content, pause publishing or suspend accounts that break these rules.
+        The optional mature modes are for adults only. Mature mode for X is limited to non-explicit posts on X and must follow X&apos;s rules (including marking
+        sensitive media). Mature (18+) videos may show romance the way a TV drama does, such as dating, kissing and innuendo, but never nudity or sex; they are never
+        posted automatically, and you must follow the rules of each network you post them to. We may remove content, pause publishing or suspend accounts that break
+        these rules.
       </p>
 
       <h2>9. Changes and availability</h2>

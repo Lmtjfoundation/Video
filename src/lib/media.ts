@@ -43,7 +43,7 @@ const supa = () =>
     : null;
 const localDir = (owner: string) => path.join(process.env.DATA_DIR || path.join(process.cwd(), ".data"), "uploads", owner.replace(/[^\w-]/g, ""));
 
-export async function storeFile(owner: string, file: { name: string; type: string; bytes: Buffer }, opts: { uncapped?: boolean } = {}): Promise<MediaItem> {
+export async function storeFile(owner: string, file: { name: string; type: string; bytes: Buffer }, opts: { uncapped?: boolean; mature?: boolean } = {}): Promise<MediaItem> {
   const t = ALLOWED_TYPES[file.type];
   if (!t) throw new Error("That file type isn't supported. Use JPG, PNG, WebP, GIF, MP4, MOV, MP3, WAV, M4A, WebM or OGG.");
   if (!opts.uncapped && file.bytes.length > MAX_FILE_BYTES) throw new Error(`Files can be up to ${MAX_FILE_LABEL}.`);
@@ -63,16 +63,17 @@ export async function storeFile(owner: string, file: { name: string; type: strin
     await fs.writeFile(path.join(localDir(owner), `${id}.${t.ext}`), file.bytes);
     store = "local";
   }
-  const item: MediaItem = { id, name: file.name.slice(0, 160), type: file.type, size: file.bytes.length, kind: t.kind, storagePath, store, createdAt: nowIso() };
+  const item: MediaItem = { id, name: file.name.slice(0, 160), type: file.type, size: file.bytes.length, kind: t.kind, storagePath, store, createdAt: nowIso(), ...(opts.mature ? { mature: true } : {}) };
   await db().upsert("media", item);
   return item;
 }
 
 /**
  * Keeps a file that's already on this server's disk (a long movie Vueio just made) without reading it into
- * memory: sent to Azure in blocks, or moved into the uploads folder. Only Vueio's own renders use this.
+ * memory: sent to Azure in blocks, or moved into the uploads folder. Only Vueio's own renders use this. `mature`
+ * marks a Mature (18+) video, which is never posted automatically (src/lib/publisher.ts).
  */
-export async function storeFilePath(owner: string, file: { name: string; type: string; path: string }): Promise<MediaItem> {
+export async function storeFilePath(owner: string, file: { name: string; type: string; path: string }, opts: { mature?: boolean } = {}): Promise<MediaItem> {
   const t = ALLOWED_TYPES[file.type];
   if (!t) throw new Error("That file type isn't supported.");
   const id = uid("med");
@@ -83,16 +84,22 @@ export async function storeFilePath(owner: string, file: { name: string; type: s
     await blobUploadFile(storagePath, file.path, file.type);
     store = "azure";
   } else if (supa()) {
-    return storeFile(owner, { name: file.name, type: file.type, bytes: await fs.readFile(file.path) }, { uncapped: true });
+    return storeFile(owner, { name: file.name, type: file.type, bytes: await fs.readFile(file.path) }, { uncapped: true, mature: opts.mature });
   } else {
     await fs.mkdir(localDir(owner), { recursive: true });
     const dest = path.join(localDir(owner), `${id}.${t.ext}`);
     await fs.rename(file.path, dest).catch(async () => fs.copyFile(file.path, dest));
     store = "local";
   }
-  const item: MediaItem = { id, name: file.name.slice(0, 160), type: file.type, size, kind: t.kind, storagePath, store, createdAt: nowIso() };
+  const item: MediaItem = { id, name: file.name.slice(0, 160), type: file.type, size, kind: t.kind, storagePath, store, createdAt: nowIso(), ...(opts.mature ? { mature: true } : {}) };
   await db().upsert("media", item);
   return item;
+}
+
+/** Whether any of these Media Library items is a Mature (18+) video (see src/lib/mature-video.ts). */
+export async function hasMatureMedia(mediaIds: string[] | undefined): Promise<boolean> {
+  for (const id of mediaIds ?? []) if ((await db().get<MediaItem>("media", id))?.mature) return true;
+  return false;
 }
 
 /** Where a file is kept (older files don't say: Supabase when it's set up, otherwise this server's disk). */

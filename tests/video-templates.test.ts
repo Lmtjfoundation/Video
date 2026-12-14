@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
@@ -37,6 +37,23 @@ describe("video templates", () => {
     expect(m.name).toBe("template-lower-third-16x9-overlay.mov");
     const f = path.join(dir, "uploads", user, m.storagePath.split("/")[1]);
     expect(probe(f, "stream=codec_name,pix_fmt")).toMatch(/^prores,yuva444p1[02]le$/); // 4:4:4 with alpha
+  });
+
+  it("marks a template made over a Mature (18+) video as mature, and one over a plain video as not", { timeout: 60_000 }, async () => {
+    const { asUser } = await import("@/lib/db");
+    const { storeFile } = await import("@/lib/media");
+    const { renderTemplate } = await import("@/lib/video-templates");
+    const clip = path.join(dir, "bg.mp4");
+    execFileSync("ffmpeg", ["-v", "error", "-y", "-f", "lavfi", "-i", "testsrc=s=180x320:r=24:d=1", "-pix_fmt", "yuv420p", clip]);
+    const bytes = readFileSync(clip);
+    const user = "usr_tpl4";
+    await asUser(user, async () => {
+      const hot = await storeFile(user, { name: "late checkout.mp4", type: "video/mp4", bytes }, { mature: true });
+      const plain = await storeFile(user, { name: "street.mp4", type: "video/mp4", bytes });
+      const values = { title: "Tonight" };
+      expect((await renderTemplate(user, { template: "title", values, aspect: "9:16", background: { type: "media", mediaId: hot.id } })).mature).toBe(true);
+      expect((await renderTemplate(user, { template: "title", values, aspect: "9:16", background: { type: "media", mediaId: plain.id } })).mature).toBeUndefined();
+    });
   });
 
   it("refuses an unknown template", async () => {

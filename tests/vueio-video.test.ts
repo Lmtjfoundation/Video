@@ -142,5 +142,8 @@ describe("Vueio Video", () => {
     const ig = videoToPost({ id: "med_v2", name: "clip.mp4" }, { platform: "instagram", caption: "Fresh out of the oven\n#bakery" }, DEFAULT_SETTINGS);
     expect(ig).toMatchObject({ platform: "instagram", status: "draft", hook: "Fresh out of the oven", mediaIds: ["med_v2"] });
     expect(videoToPost({ id: "m", name: "x.mp4" }, { platform: "webhook" }, DEFAULT_SETTINGS).platform).toBe("tiktok");
+    // A Mature (18+) video's draft carries the mark from the start: badged 18+ and never posted automatically.
+    expect(videoToPost({ id: "med_v3", name: "late-checkout.mp4", mature: true }, {}, DEFAULT_SETTINGS).matureMedia).toBe(true);
+    expect(post.matureMedia).toBeUndefined();
   });
 });
