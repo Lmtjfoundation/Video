@@ -36,6 +36,8 @@ die() { printf '\033[1;31mXX  %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" = 0 ] || die "Run it with sudo."
 
 IP="$(curl -fsS -4 --max-time 10 https://api.ipify.org || true)"
+# Run again without --domain: keep the address this server already has (APP_URL), not a new sslip.io one.
+[ -n "$DOMAIN" ] || [ ! -f "$ENV_DIR/env" ] || DOMAIN="$(sed -n 's|^APP_URL=https://\([^/]*\).*|\1|p' "$ENV_DIR/env" | head -1)"
 [ -n "$DOMAIN" ] || { [ -n "$IP" ] && DOMAIN="ghostpost.${IP//./-}.sslip.io"; }
 [ -n "$DOMAIN" ] || die "Couldn't find this VM's public IP. Run it again with --domain your.domain.example"
 

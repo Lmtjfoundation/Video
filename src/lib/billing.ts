@@ -164,11 +164,14 @@ interface StripeList<T> {
 }
 interface SProduct {
   id: string;
+  name?: string;
   metadata?: Record<string, string>;
   statement_descriptor?: string | null;
 }
 /** What subscribers see on their card statement for these plans (max 22 characters, letters required). */
 const STATEMENT_DESCRIPTOR = "VUEIO";
+/** The plan's product name in Stripe: shown on the checkout page, receipts, invoices and the customer portal. */
+const productName = (p: { name: string }) => `Vueio ${p.name}`;
 interface SPrice {
   id: string;
   unit_amount: number | null;
@@ -223,6 +226,20 @@ export async function stripePricesStale(): Promise<boolean> {
   return false;
 }
 
+/** A plan's product still has an old name or statement descriptor, so customers would see the old brand when paying. */
+export async function stripeNamesStale(): Promise<boolean> {
+  const key = await stripeSecretKey();
+  const saved = await getIntegrations();
+  if (!key || !saved.stripeProducts) return false;
+  for (const p of PLANS.filter((x) => x.monthly > 0)) {
+    const id = saved.stripeProducts[p.id];
+    if (!id) continue;
+    const prod = await stripeWith<SProduct>(key, `/products/${encodeURIComponent(id)}`, {}, "GET").catch(() => null);
+    if (prod && (prod.name !== productName(p) || prod.statement_descriptor !== STATEMENT_DESCRIPTOR)) return true;
+  }
+  return false;
+}
+
 /**
  * Creates (or reuses) everything subscriptions need in the owner's Stripe account:
  * one product per paid plan, a monthly and a yearly USD price each, a webhook pointed at this app (its signing
@@ -248,13 +265,14 @@ export async function setupStripeBilling(secretKey: string, appUrl: string, opts
     let prod = products.data.find((x) => (x.metadata?.ghost_post_plan ?? x.metadata?.nexus_plan) === p.id);
     if (!prod) {
       prod = await call<SProduct>("/products", {
-        name: `Vueio ${p.name}`,
+        name: productName(p),
         description: p.blurb,
         statement_descriptor: STATEMENT_DESCRIPTOR,
         metadata: { ghost_post_plan: p.id, app: "ghost-post" },
       });
-    } else if (prod.statement_descriptor !== STATEMENT_DESCRIPTOR) {
-      prod = await call<SProduct>(`/products/${prod.id}`, { statement_descriptor: STATEMENT_DESCRIPTOR });
+    } else if (prod.statement_descriptor !== STATEMENT_DESCRIPTOR || prod.name !== productName(p)) {
+      // A product made before a rename keeps its old name at checkout and on receipts until it is renamed here.
+      prod = await call<SProduct>(`/products/${prod.id}`, { name: productName(p), statement_descriptor: STATEMENT_DESCRIPTOR });
     }
     stripeProducts[p.id] = prod.id;
     const existing = await call<StripeList<SPrice>>(`/prices?product=${encodeURIComponent(prod.id)}&active=true&limit=100`, undefined, "GET");

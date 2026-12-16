@@ -4,7 +4,7 @@ The Vueio ad: 21 seconds of 4K motion graphics (2160x3840, 30 fps), the same kin
 drawn here (kinetic type, a typed prompt, a live chart, a checklist, platform chips, the end card); the score and sound
 effects are synthesised here too; the voiceover comes from Azure's neural voices (vo1.wav ... vo6.wav in the voice dir).
 
-  python3 scripts/make-vueio-ad.py <voice dir> <out.mp4> [--scale 0.25] [--frames 0,90,200] [--link vueio-app...]
+  python3 scripts/make-vueio-ad.py <voice dir> <out.mp4> [--scale 0.25] [--frames 0,90,200] [--link vuio.net]
 
 --scale renders smaller for a quick look; --frames writes just those frames as PNGs next to <out.mp4>.
 Needs ffmpeg, Pillow and numpy/scipy. Uses assets/fonts (Bebas Neue, Poppins, SIL OFL) and the app icon.
@@ -539,7 +539,7 @@ def main():
     p.add_argument("out")
     p.add_argument("--scale", type=float, default=1.0)
     p.add_argument("--frames", default="")
-    p.add_argument("--link", default="vueio-app.eastus.cloudapp.azure.com")
+    p.add_argument("--link", default="vuio.net")
     a = p.parse_args()
     init(a)
     if a.frames:

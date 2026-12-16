@@ -33,11 +33,16 @@ function fakeStripe() {
     if (p === "/products" && method === "GET") return respond({ data: [...products.values()] });
     if (p === "/products" && method === "POST") {
       const id = `prod_${++n}`;
-      const row = { id, metadata: { ghost_post_plan: body["metadata[ghost_post_plan]"] }, statement_descriptor: body.statement_descriptor };
+      const row = { id, name: body.name, metadata: { ghost_post_plan: body["metadata[ghost_post_plan]"] }, statement_descriptor: body.statement_descriptor };
       products.set(id, row);
       return respond(row);
     }
-    if (p.startsWith("/products/") && method === "POST") return respond({ ...products.get(p.split("/")[2]), ...body });
+    if (p.startsWith("/products/") && method === "POST") {
+      const row = { ...products.get(p.split("/")[2]), ...body };
+      products.set(p.split("/")[2], row);
+      return respond(row);
+    }
+    if (p.startsWith("/products/") && method === "GET") return products.has(p.split("/")[2]) ? respond(products.get(p.split("/")[2])) : respond({ error: { message: "No such product" } }, 404);
     if (p === "/prices" && method === "GET") return respond({ data: [...prices.values()].filter((x) => x.product === u.searchParams.get("product")) });
     if (p === "/prices" && method === "POST") {
       const id = `price_${++n}`;
@@ -70,7 +75,7 @@ describe("Stripe prices follow plans.ts", () => {
     const stripe = fakeStripe();
     vi.stubGlobal("fetch", stripe.fetchFn);
     const { saveIntegrations } = await import("@/lib/integrations");
-    const { setupStripeBilling, stripePricesStale } = await import("@/lib/billing");
+    const { setupStripeBilling, stripeNamesStale, stripePricesStale } = await import("@/lib/billing");
 
     // An earlier "Connect Stripe" at the old prices.
     const OLD = { creator: [12, 10], pro: [29, 24], unlimited: [59, 49] } as const;
@@ -78,7 +83,7 @@ describe("Stripe prices follow plans.ts", () => {
     const oldProducts: Record<string, string> = {};
     for (const [plan, [m, a]] of Object.entries(OLD)) {
       const prod = `prod_old_${plan}`;
-      stripe.products.set(prod, { id: prod, metadata: { nexus_plan: plan }, statement_descriptor: "GHOST POST" });
+      stripe.products.set(prod, { id: prod, name: `Ghost Post ${plan}`, metadata: { nexus_plan: plan }, statement_descriptor: "GHOST POST" });
       oldProducts[plan] = prod;
       for (const [interval, amount] of [["month", m * 100], ["year", a * 12 * 100]] as const) {
         const id = `price_old_${plan}_${interval}`;
@@ -98,6 +103,7 @@ describe("Stripe prices follow plans.ts", () => {
     });
 
     expect(await stripePricesStale()).toBe(true);
+    expect(await stripeNamesStale()).toBe(true); // still named "Ghost Post …"
 
     const r = await setupStripeBilling("sk_test_abc123", "https://app.example.com", { keepWebhook: true });
     expect(r.prices).toBe(6);
@@ -114,6 +120,11 @@ describe("Stripe prices follow plans.ts", () => {
     }
     expect(saved.stripeWebhookSecret).toBe("whsec_old");
     expect(await stripePricesStale()).toBe(false);
+    // The reused products now carry the current name and statement descriptor, so checkout and receipts say Vueio.
+    for (const p of PLANS.filter((x) => x.monthly > 0)) {
+      expect(stripe.products.get(oldProducts[p.id])).toMatchObject({ name: `Vueio ${p.name}`, statement_descriptor: "VUEIO" });
+    }
+    expect(await stripeNamesStale()).toBe(false);
   });
 
   it("an explicit Connect Stripe still replaces the webhook so its secret is captured", async () => {

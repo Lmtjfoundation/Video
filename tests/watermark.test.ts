@@ -121,9 +121,9 @@ describe("who gets clean files", () => {
 describe("the app's link", () => {
   it("defaults to Vueio's working address and follows APP_URL", async () => {
     const { appUrl, appHost, DEFAULT_APP_URL } = await import("@/lib/app-url");
-    expect(DEFAULT_APP_URL).toBe("https://vueio-app.eastus.cloudapp.azure.com");
+    expect(DEFAULT_APP_URL).toBe("https://vuio.net");
     expect(appUrl()).toBe(DEFAULT_APP_URL);
-    expect(appHost()).toBe("vueio-app.eastus.cloudapp.azure.com");
+    expect(appHost()).toBe("vuio.net");
     process.env.APP_URL = "https://vueio.example/";
     try {
       expect(appUrl()).toBe("https://vueio.example");
@@ -208,8 +208,11 @@ describe("drawing the badge and end card", () => {
     expect(data[3]).toBe(0); // the corner is see-through
     const mid = (Math.round(info.height / 2) * info.width + Math.round(info.width / 2)) * 4;
     expect(data[mid + 3]).toBeGreaterThan(100); // the pill isn't
-    const big = await badge(2);
+    const big = await badge(2, "vueio-app.eastus.cloudapp.azure.com"); // same text, twice the size
     expect(big.width).toBeGreaterThan(b.width * 1.8);
+    const real = await badge(1); // the live address, vuio.net, is shorter than the longest one tested above
+    expect(real.width).toBeLessThan(b.width);
+    expect(real.width).toBeGreaterThan(150);
     if (PREVIEW) {
       for (const [w, h, name] of [[1080, 1920, "portrait"], [1920, 1080, "landscape"]] as const) {
         const { badgePosition, brandUnit } = await import("@/lib/watermark");

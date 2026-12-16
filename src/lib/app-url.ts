@@ -2,7 +2,7 @@
  * Vueio's public address. The server sets APP_URL (deploy/azure-app/install.sh writes APP_URL=https://$DOMAIN); this
  * live address is the fallback, so a link never points at the retired GhostPost host.
  */
-export const DEFAULT_APP_URL = "https://vueio-app.eastus.cloudapp.azure.com";
+export const DEFAULT_APP_URL = "https://vuio.net";
 
 /** The app's base URL, without a trailing slash. */
 export function appUrl(): string {

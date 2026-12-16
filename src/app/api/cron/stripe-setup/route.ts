@@ -1,6 +1,6 @@
 import { cronAuthorized, fail, handle, ok } from "@/lib/http-api";
 import { getIntegrations, stripeSecretKey } from "@/lib/integrations";
-import { setupStripeBilling, stripePricesStale, stripeWebhookMoved } from "@/lib/billing";
+import { setupStripeBilling, stripeNamesStale, stripePricesStale, stripeWebhookMoved } from "@/lib/billing";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -11,6 +11,7 @@ export const maxDuration = 120;
  *   Admin → Integrations → "Connect Stripe".
  * - Stripe is connected but the plan prices or first-month coupons in plans.ts changed: creates the new prices and
  *   coupons so checkout charges what the pricing page shows. Old prices stay active, so current subscribers keep theirs.
+ * - A plan's product still has an old name (from before a rename): renames it, so checkout and receipts say Vueio.
  */
 export const GET = handle(async (req: Request) => {
   if (!cronAuthorized(req)) return fail("Unauthorized", 401);
@@ -32,9 +33,9 @@ export const GET = handle(async (req: Request) => {
     console.log(`[stripe] app address changed: webhook now ${r.webhook}`);
     return ok(r);
   }
-  if (!(await stripePricesStale())) return ok({ skipped: "prices up to date" });
-  if (!appUrl.startsWith("https://")) return ok({ skipped: "prices changed, but APP_URL must be https to refresh them" });
+  if (!(await stripePricesStale()) && !(await stripeNamesStale())) return ok({ skipped: "prices up to date" });
+  if (!appUrl.startsWith("https://")) return ok({ skipped: "plans changed, but APP_URL must be https to refresh them" });
   const r = await setupStripeBilling(key, appUrl, { keepWebhook: true });
-  console.log(`[stripe] plan prices changed: created ${r.prices} current prices and ${r.coupons} coupons in ${r.mode} mode`);
+  console.log(`[stripe] plans updated (prices or names): ${r.prices} current prices and ${r.coupons} coupons in ${r.mode} mode`);
   return ok(r);
 });
