@@ -2,7 +2,7 @@ import "server-only";
 import type { User } from "./auth";
 import { db } from "./db";
 import { emailLayout, emailReady, sendEmail } from "./email";
-import { remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
+import { publicFile, remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
 import { renderPost } from "./compose";
 import { log, savePost } from "./repo";
 import type { MediaItem, Post, Settings } from "./types";
@@ -53,7 +53,9 @@ export async function handoffMedia(userId: string, post: Post): Promise<HandoffM
   if (!item) return null;
   const url = sameOrigin(signedUrl(userId, item.id, 6 * 3600));
   const name = fileName(post, item);
-  return { kind: item.kind === "video" ? "video" : "image", url, downloadUrl: `${url}&dl=${encodeURIComponent(name)}`, name, type: item.type, size: item.size };
+  // The link serves publicFile's copy (watermarked on plans that carry it): describe that file.
+  const pub = await publicFile(item);
+  return { kind: item.kind === "video" ? "video" : "image", url, downloadUrl: `${url}&dl=${encodeURIComponent(name)}`, name, type: pub.type, size: pub.size };
 }
 
 /** The caption exactly as it would have been posted (hook/body, CTA, offer link + disclosure, hashtags). */

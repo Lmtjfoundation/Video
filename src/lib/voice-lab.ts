@@ -182,7 +182,7 @@ export async function isolateVoice(userId: string, o: { mediaId: string; stem: "
     if (m.kind === "video") {
       const mp4 = path.join(dir, "out.mp4");
       await ff(["-i", src, "-i", out, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", mp4]);
-      return storeFile(userId, { name: `${name}.mp4`, type: "video/mp4", bytes: await fs.readFile(mp4) }, { uncapped: true });
+      return storeFile(userId, { name: `${name}.mp4`, type: "video/mp4", bytes: await fs.readFile(mp4) }, { uncapped: true, made: true });
     }
     return storeFile(userId, { name: `${name}.mp3`, type: "audio/mpeg", bytes: await mp3(await fs.readFile(out)) });
   });
@@ -397,7 +397,7 @@ export async function voiceToVideo(userId: string, o: VoiceToVideoOptions, deps:
       "-map", "[v]", "-map", "[a]", "-t", total.toFixed(3),
       "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-c:a", "aac", "-b:a", "192k", "-ar", String(SR), "-movflags", "+faststart", out,
     ]);
-    return storeFile(userId, { name: `voiced-${slug(v.name)}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    return storeFile(userId, { name: `voiced-${slug(v.name)}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, made: true });
   });
 }
 

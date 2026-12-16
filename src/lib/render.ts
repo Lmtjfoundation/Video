@@ -4,7 +4,7 @@ import { showPreview, withPreview } from "./preview";
 import { MOTION_ONLY, videoSize } from "./product";
 import { azureScenesReady, renderOnAzureScenes } from "./azure-scenes";
 import { makeImage } from "./pictures";
-import { spawn } from "child_process";
+import { ffmpegAvailable, mediaDuration, runCmd } from "./proc";
 import { createHash } from "crypto";
 import { promises as fs } from "fs";
 import os from "os";
@@ -107,44 +107,7 @@ export async function releaseOrphanedRender(userId: string, post: Post): Promise
   return true;
 }
 
-export function runCmd(cmd: string, args: string[], timeoutMs = 10 * 60_000): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const p = spawn(cmd, args, { stdio: ["ignore", "pipe", "pipe"] });
-    let out = "";
-    let err = "";
-    let timedOut = false;
-    const t = setTimeout(() => {
-      timedOut = true;
-      p.kill("SIGKILL");
-    }, timeoutMs);
-    p.stdout.on("data", (d) => (out += d));
-    p.stderr.on("data", (d) => (err = (err + d).slice(-4000)));
-    p.on("error", (e) => {
-      clearTimeout(t);
-      reject(e);
-    });
-    p.on("close", (code, signal) => {
-      clearTimeout(t);
-      if (code === 0) return resolve(out);
-      const why = timedOut ? "timed out" : signal ? `killed by ${signal}` : `exit ${code}`;
-      reject(new Error(`${cmd} failed (${why}): ${err.slice(-600)}`));
-    });
-  });
-}
-
-export async function ffmpegAvailable() {
-  try {
-    await runCmd("ffmpeg", ["-hide_banner", "-version"], 15_000);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-export async function mediaDuration(file: string) {
-  const out = await runCmd("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "default=nw=1:nk=1", file], 30_000);
-  return Number(out.trim()) || 0;
-}
+export { ffmpegAvailable, mediaDuration, runCmd } from "./proc";
 
 /* ───────────── Voice ───────────── */
 
@@ -554,7 +517,7 @@ async function paintScenes(post: Post, ai: NonNullable<VideoPlan["ai"]>, indexes
       job.visual = { kind: "image", file };
       // Keep it so the next render of this video reuses it while the scene is unchanged.
       const owner = currentUserId();
-      const saved = owner ? await storeFile(owner, { name: `scene-${post.id}-${i + 1}.${extFor(img.mimeType)}`, type: extFor(img.mimeType) === "jpg" ? "image/jpeg" : `image/${extFor(img.mimeType)}`, bytes: img.bytes }, { uncapped: true }).catch(() => null) : null;
+      const saved = owner ? await storeFile(owner, { name: `scene-${post.id}-${i + 1}.${extFor(img.mimeType)}`, type: extFor(img.mimeType) === "jpg" ? "image/jpeg" : `image/${extFor(img.mimeType)}`, bytes: img.bytes }, { uncapped: true, made: true }).catch(() => null) : null;
       if (saved) job.scene.painted = { mediaId: saved.id, key };
       return { mimeType: img.mimeType, base64: img.bytes.toString("base64") };
     } catch (e) {
@@ -842,7 +805,7 @@ export async function renderVideoPost(userId: string, postId: string, credits = 
     }
     const bytes = await fs.readFile(out);
     const slug = (post.hook || "video").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 60) || "video";
-    const item = await storeFile(userId, { name: `${slug}.mp4`, type: "video/mp4", bytes }, { uncapped: true });
+    const item = await storeFile(userId, { name: `${slug}.mp4`, type: "video/mp4", bytes }, { uncapped: true, made: true });
     item.rendered = true;
     // Made from a Mature (18+) video: the result is mature too (never posted automatically).
     if (media.some((m) => m.mature)) item.mature = true;

@@ -136,7 +136,7 @@ export async function smartShot(userId: string, o: SmartShotInput, onStep?: (msg
       parts.push(await segment(dir, i, { file: f, still: false }, secs, W, H));
     }
     const out = await join(dir, parts, undefined, secs * parts.length);
-    return storeFile(userId, { name: `smart-shot-${slug(o.prompt.split(/\s+/).slice(0, 6).join(" "))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    return storeFile(userId, { name: `smart-shot-${slug(o.prompt.split(/\s+/).slice(0, 6).join(" "))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, made: true });
   });
 }
 
@@ -302,7 +302,7 @@ export async function musicVideo(userId: string, o: MusicVideoInput, deps: { hea
     }
     const out = await join(dir, parts, audio, cuts.at(-1)!);
     // A song taken from a Mature (18+) video keeps its mark: the music video is never posted automatically either.
-    return storeFile(userId, { name: `music-video-${slug(song.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!song.mature });
+    return storeFile(userId, { name: `music-video-${slug(song.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!song.mature, made: true });
   });
 }
 
@@ -350,6 +350,6 @@ export async function editVideo(userId: string, o: VideoEditInput): Promise<Medi
       "-t", len.toFixed(3), "-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out,
     ]);
     // An edit of a Mature (18+) video is mature too (never posted automatically).
-    return storeFile(userId, { name: `edit-${o.task}-${slug(v.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!v.mature });
+    return storeFile(userId, { name: `edit-${o.task}-${slug(v.name.replace(/\.[a-z0-9]+$/i, ""))}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature: !!v.mature, made: true });
   });
 }

@@ -375,7 +375,7 @@ async function joinClips(files: string[], W: number, H: number, dir: string, nam
 }
 
 async function saveClip(userId: string, file: string, name: string) {
-  const item = await storeFile(userId, { name, type: "video/mp4", bytes: await fs.readFile(file) }, { uncapped: true });
+  const item = await storeFile(userId, { name, type: "video/mp4", bytes: await fs.readFile(file) }, { uncapped: true, made: true });
   item.rendered = true;
   item.durationSec = Math.round(await mediaDuration(file));
   await db().upsert("media", item);

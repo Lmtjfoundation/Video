@@ -140,7 +140,7 @@ export async function createCharacter(userId: string, input: NewCharacter): Prom
   const img = await makeImage({ prompt, refs: photo ? [photo] : [], aspect: "9:16", size: "2K" });
   const type = img.mimeType === "image/jpeg" ? "image/jpeg" : img.mimeType === "image/webp" ? "image/webp" : "image/png";
   const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "character";
-  const item = await storeFile(userId, { name: `character-${slug}.${type.split("/")[1]}`, type, bytes: img.bytes });
+  const item = await storeFile(userId, { name: `character-${slug}.${type.split("/")[1]}`, type, bytes: img.bytes }, { made: true });
 
   const c: Character = { id: uid("chr"), name, description, look, imageMediaId: item.id, sourceMediaId: input.photoId, createdAt: nowIso() };
   // Re-read: another request may have changed the list while the picture was being made.

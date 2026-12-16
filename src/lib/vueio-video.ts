@@ -102,7 +102,7 @@ export async function makeVueioVideo(userId: string, o: VueioVideoInput, say: (m
     onRequest: row ? (requestId) => kvSet(row, { requestId }) : undefined,
   });
   say("Saving to your Media Library…");
-  const item = await storeFile(userId, { name: `${VIDEO_PREFIX}${slug(prompt.split(/\s+/).slice(0, 7).join(" "))}-${Date.now().toString(36)}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true });
+  const item = await storeFile(userId, { name: `${VIDEO_PREFIX}${slug(prompt.split(/\s+/).slice(0, 7).join(" "))}-${Date.now().toString(36)}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true, made: true });
   if (row) await kvSet(row, null);
   return item;
 }

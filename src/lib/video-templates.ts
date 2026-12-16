@@ -163,7 +163,7 @@ export async function renderTemplate(userId: string, o: TemplateInput): Promise<
       : ["-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-movflags", "+faststart"];
     await runCmd("ffmpeg", ["-hide_banner", "-y", ...input, "-filter_complex", `${base},${r.filter}[v]`, "-map", "[v]", "-t", T, "-an", ...enc, out], 5 * 60_000);
     const def = TEMPLATE_DEFS.find((t) => t.id === o.template)!;
-    return storeFile(userId, { name: `template-${def.id}-${o.aspect.replace(":", "x")}${transparent ? "-overlay.mov" : ".mp4"}`, type: transparent ? "video/quicktime" : "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature });
+    return storeFile(userId, { name: `template-${def.id}-${o.aspect.replace(":", "x")}${transparent ? "-overlay.mov" : ".mp4"}`, type: transparent ? "video/quicktime" : "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, mature, made: true });
   } finally {
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
   }

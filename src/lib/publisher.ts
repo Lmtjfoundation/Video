@@ -12,7 +12,7 @@ import { finalizePost } from "./generate";
 import { describeFlag, historyFlags } from "./compliance";
 import { usePostAllowance } from "./auth";
 import { currentUserId } from "./db";
-import { firstImageUrl, hasMatureMedia, imageUrls, readFile, remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
+import { firstImageUrl, hasMatureMedia, imageUrls, publicFile, readFile, remoteVideoMedia, signedUrl, trustedVideoUrl } from "./media";
 import { db } from "./db";
 import type { MediaItem } from "./types";
 import { isProfileCred } from "./facebook-profile";
@@ -22,15 +22,17 @@ import { withAccount } from "./account-slot";
 import { notifyHandoffs } from "./handoff";
 import type { User } from "./auth";
 
-/** The newest video attached to a post (rendered first), loaded for upload. */
+/** The newest video attached to a post (rendered first), loaded for upload: the copy people get (publicFile), so a video
+ * Vueio made carries its watermark and end card on plans that have them. */
 async function videoFor(userId: string, post: Post): Promise<VideoFile | null> {
   for (const id of post.mediaIds ?? []) {
     const m = await db().get<MediaItem>("media", id);
     if (m?.kind !== "video") continue;
-    const bytes = await readFile(m);
+    const pub = await publicFile(m);
+    const bytes = await readFile(pub.file);
     // Videos the app rendered are vertical unless the plan was 16:9 long-form.
     const portrait = m.rendered ? post.video?.length !== "long" : undefined;
-    return { bytes, url: signedUrl(userId, m.id, 2 * 86400), mime: m.type === "video/quicktime" ? "video/quicktime" : "video/mp4", size: bytes.length, durationSec: m.durationSec, portrait };
+    return { bytes, url: signedUrl(userId, m.id, 2 * 86400), mime: pub.type === "video/quicktime" ? "video/quicktime" : "video/mp4", size: bytes.length, durationSec: pub.durationSec, portrait };
   }
   // A finished video hosted elsewhere (an episode from Claude's content inbox): store it once, then attach it.
   if (post.videoUrl && trustedVideoUrl(post.videoUrl)) {

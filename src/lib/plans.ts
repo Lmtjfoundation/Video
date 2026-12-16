@@ -39,6 +39,8 @@ export interface Plan {
     priorityModel: boolean;
     /** Every piece is written with the full money stack (src/lib/viral.ts). */
     moneyStack: boolean;
+    /** Videos and pictures come without Vueio's watermark and end card (src/lib/watermark.ts). The top plan only. */
+    noWatermark: boolean;
   };
   highlights: string[];
   popular?: boolean;
@@ -72,8 +74,8 @@ export const PLANS: Plan[] = [
     maxPostsPerDay: 1,
     maxPlatforms: 2,
     storageMb: 250,
-    features: { autoReplies: false, nicheResearch: false, longStories: false, bulkImport: false, repurpose: false, priorityModel: false, moneyStack: false },
-    highlights: ["30 AI credits a month", "30 published posts a month", "2 connected platforms", "Niche Lab revenue data", "Short story scripts"],
+    features: { autoReplies: false, nicheResearch: false, longStories: false, bulkImport: false, repurpose: false, priorityModel: false, moneyStack: false, noWatermark: false },
+    highlights: ["30 AI credits a month", "30 published posts a month", "2 connected platforms", "Niche Lab revenue data", "Short story scripts", "Videos and pictures carry a small Vueio watermark"],
   },
   {
     id: "creator",
@@ -86,8 +88,8 @@ export const PLANS: Plan[] = [
     maxPostsPerDay: 3,
     maxPlatforms: 3,
     storageMb: 2_000,
-    features: { autoReplies: false, nicheResearch: true, longStories: false, bulkImport: true, repurpose: true, priorityModel: false, moneyStack: false },
-    highlights: ["400 AI credits a month", "300 posts a month, up to 3 a day", "3 platforms", "Niche research reports", "Repurpose to every platform", "Bulk CSV import · 2 GB uploads"],
+    features: { autoReplies: false, nicheResearch: true, longStories: false, bulkImport: true, repurpose: true, priorityModel: false, moneyStack: false, noWatermark: false },
+    highlights: ["400 AI credits a month", "300 posts a month, up to 3 a day", "3 platforms", "Niche research reports", "Repurpose to every platform", "Bulk CSV import · 2 GB uploads", "Videos and pictures carry a small Vueio watermark"],
   },
   {
     id: "pro",
@@ -102,8 +104,8 @@ export const PLANS: Plan[] = [
     storageMb: 10_000,
     popular: true,
     trial: { days: TRIAL_DAYS, firstMonth: 19 },
-    features: { autoReplies: true, nicheResearch: true, longStories: true, bulkImport: true, repurpose: true, priorityModel: true, moneyStack: false },
-    highlights: ["1,000 AI credits a month", "1,500 posts a month, up to 6 a day", "All 6 platforms + any app via webhook", "Automatic comment replies", "8–10 minute scripts on our strongest model", "10 GB uploads"],
+    features: { autoReplies: true, nicheResearch: true, longStories: true, bulkImport: true, repurpose: true, priorityModel: true, moneyStack: false, noWatermark: false },
+    highlights: ["1,000 AI credits a month", "1,500 posts a month, up to 6 a day", "All 6 platforms + any app via webhook", "Automatic comment replies", "8–10 minute scripts on our strongest model", "10 GB uploads", "Videos and pictures carry a small Vueio watermark"],
   },
   {
     id: "unlimited",
@@ -117,8 +119,8 @@ export const PLANS: Plan[] = [
     maxPlatforms: 7,
     storageMb: 50_000,
     trial: { days: TRIAL_DAYS, firstMonth: 49 },
-    features: { autoReplies: true, nicheResearch: true, longStories: true, bulkImport: true, repurpose: true, priorityModel: true, moneyStack: true },
-    highlights: ["Unlimited posts — you choose posts per day", "3,000 AI credits a month", "Money Stack on every piece: every ad, affiliate, sponsor and search lever", "All 6 platforms + any app via webhook", "Everything in Pro", "Strongest model for long scripts", "50 GB uploads"],
+    features: { autoReplies: true, nicheResearch: true, longStories: true, bulkImport: true, repurpose: true, priorityModel: true, moneyStack: true, noWatermark: true },
+    highlights: ["No Vueio watermark: clean videos and pictures, including everything you made before", "Unlimited posts — you choose posts per day", "3,000 AI credits a month", "Money Stack on every piece: every ad, affiliate, sponsor and search lever", "All 6 platforms + any app via webhook", "Everything in Pro", "Strongest model for long scripts", "50 GB uploads"],
   },
 ];
 

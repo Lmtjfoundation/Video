@@ -262,6 +262,13 @@ export interface MediaItem {
   durationSec?: number;
   /** Where the file was downloaded from, so one remote video is stored once and shared by several posts */
   sourceUrl?: string;
+  /** Vueio made it (a render, a picture, a film…), as opposed to a file the person uploaded. */
+  made?: boolean;
+  /**
+   * The copy with Vueio's watermark (and, on videos, the end card) that people and platforms get while the owner's
+   * plan carries the watermark (src/lib/watermark.ts). The original stays the file Vueio's own tools read.
+   */
+  branded?: { storagePath: string; store: "azure" | "supabase" | "local"; size: number; type: string; durationSec?: number };
   /** A Mature (18+) video from Episode Studio (src/lib/mature-video.ts): shown with an 18+ badge, never posted automatically. */
   mature?: boolean;
 }

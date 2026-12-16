@@ -3,6 +3,7 @@ import { createHash } from "crypto";
 import { gdb } from "./db";
 import { FEEDS, GENRES, genreById, type Feed, type FeedTier } from "./genres";
 import { nowIso } from "./utils";
+import { appUrl } from "./app-url";
 
 /**
  * Trend Radar: reads live headlines from each genre's newsrooms (RSS/Atom feeds, plus Wikipedia's On This Day),
@@ -43,7 +44,7 @@ interface RawItem {
 
 const TTL_MS = 30 * 60_000;
 const MAX_AGE_MS = 72 * 3600_000;
-const UA = `Mozilla/5.0 (compatible; GhostPost/1.0; +${process.env.APP_URL || "https://ghostpost.eastus.cloudapp.azure.com"})`;
+const UA = `Mozilla/5.0 (compatible; Vueio/1.0; +${appUrl()})`;
 
 /* ───────── parsing ───────── */
 

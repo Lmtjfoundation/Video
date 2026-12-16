@@ -6,6 +6,7 @@ import { recordLlmHealth } from "./llm-health";
 import { AI_PROVIDERS } from "./ai-providers";
 import { buildCall, readText } from "./llm-providers";
 import { geminiProblem } from "./llm-route";
+import { appUrl } from "./app-url";
 
 /**
  * App-wide service keys the owner pastes in Admin → App settings → Integrations.
@@ -233,7 +234,7 @@ export const pexelsKey = outside("pexelsKey", "PEXELS_API_KEY");
 export const pexelsHeaders = (key: string) => ({
   Authorization: key,
   Accept: "application/json",
-  "User-Agent": `GhostPost/1.0 (+${(process.env.APP_URL || "https://ghostpost.eastus.cloudapp.azure.com").replace(/\/$/, "")})`,
+  "User-Agent": `Vueio/1.0 (+${appUrl()})`,
 });
 export const stripeSecretKey = () => pick("stripeSecretKey", "STRIPE_SECRET_KEY");
 export const stripeWebhookSecret = () => pick("stripeWebhookSecret", "STRIPE_WEBHOOK_SECRET");

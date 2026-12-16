@@ -193,7 +193,7 @@ export async function makeFootage(userId: string, o: FootageInput): Promise<Libr
     await runCmd("ffmpeg", ["-hide_banner", "-y", "-ss", "1", "-i", path.join(dir, "c.mp4"), "-frames:v", "1", "-vf", "scale=480:-2", path.join(dir, "p.jpg")], 60_000);
     return fs.readFile(path.join(dir, "p.jpg"));
   });
-  const clip = await storeFile(userId, { name: `footage-${slug(filing.title)}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true });
+  const clip = await storeFile(userId, { name: `footage-${slug(filing.title)}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true, made: true });
   const still = await storeFile(userId, { name: `footage-${slug(filing.title)}.jpg`, type: "image/jpeg", bytes: poster }, { uncapped: true });
   return addAsset(asset("footage", userId, filing, {
     mediaId: clip.id, previewId: clip.id, posterId: still.id, seconds, peaks: [], model: FOOTAGE_MODEL, description: o.prompt.trim().slice(0, 500), aspect: o.aspect,

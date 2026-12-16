@@ -284,7 +284,7 @@ export async function renderMovie(userId: string, input: RenderInput, say: (m: s
       return { id: "", title, scenes: plan.scenes.length, seconds: Math.round(total), mediaId: "", createdAt: nowIso() };
     }
     // 5. Save it to the library.
-    const item = await storeFile(userId, { name: `${title || "Movie"}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+    const item = await storeFile(userId, { name: `${title || "Movie"}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, made: true });
     const rec: MovieRecord = { id: uid("mov"), title: title || "Movie", scenes: plan.scenes.length, seconds: Math.round(total), mediaId: item.id, createdAt: nowIso() };
     await kvSet(ROW, [rec, ...(await listMovies())].slice(0, 50));
     await fs.rm(dir, { recursive: true, force: true }).catch(() => {});
@@ -322,7 +322,7 @@ export async function renderChaptered(userId: string, title: string, chapters: R
   await runCmd("ffmpeg", ["-y", "-f", "concat", "-safe", "0", "-i", list, "-c", "copy", "-movflags", "+faststart", out], 60 * 60_000);
   seconds = Math.round((await mediaDuration(out).catch(() => seconds)) || seconds);
   say("Saving the movie…");
-  const item = await storeFilePath(userId, { name: `${title || "Movie"}.mp4`, type: "video/mp4", path: out });
+  const item = await storeFilePath(userId, { name: `${title || "Movie"}.mp4`, type: "video/mp4", path: out }, { made: true });
   const rec: MovieRecord = { id: uid("mov"), title: title || "Movie", scenes: chapters.reduce((n, c) => n + c.plan.scenes.length, 0), seconds, mediaId: item.id, createdAt: nowIso() };
   await kvSet(ROW, [rec, ...(await listMovies())].slice(0, 50));
   await fs.rm(workDir, { recursive: true, force: true }).catch(() => {});

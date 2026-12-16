@@ -7,7 +7,7 @@ import path from "path";
 import { db } from "./db";
 import { startSession, getSession, type DirectorSession } from "./director";
 import { SPEECH_LANGUAGES } from "./languages";
-import { readFile, storeFile } from "./media";
+import { readFile, readPublic, storeFile } from "./media";
 import { makeImage } from "./pictures";
 import { runCmd } from "./render";
 import { getPost, kvGet, kvSet, savePost } from "./repo";
@@ -81,7 +81,7 @@ export async function pageText(raw: string, deps: { lookup?: (host: string) => P
     const ips = net.isIP(host) ? [host] : await lookup(host).catch(() => [] as string[]);
     if (!ips.length) throw new Error("That website couldn't be found.");
     if (ips.some(privateAddress)) throw new Error("That address isn't a public website.");
-    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "GhostPost/1.0 (+story-to-video)", Accept: "text/html,text/plain" } });
+    const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(15_000), headers: { "User-Agent": "Vueio/1.0 (+story-to-video)", Accept: "text/html,text/plain" } });
     if (res.status >= 300 && res.status < 400 && res.headers.get("location")) {
       url = new URL(res.headers.get("location")!, url);
       continue;
@@ -221,7 +221,7 @@ export async function makeThumbnail(userId: string, storyId: string): Promise<Me
     // A soft dark gradient over the lower part keeps the title readable on any picture.
     const fc = `[0:v]scale=${W}:${H}:force_original_aspect_ratio=increase,crop=${W}:${H}[bg];gradients=s=${W}x${H}:c0=0x00000000:c1=0x000000c8:x0=0:y0=${Math.round(H * 0.5)}:x1=0:y1=${H}:d=1,format=rgba[g];[bg][g]overlay=format=auto,drawtext=fontfile='${font}':textfile='${path.join(dir, "t.txt")}':fontsize=${size}:fontcolor=white:borderw=${Math.round(size / 12)}:bordercolor=black:x=(w-text_w)/2:y=h*0.8-text_h/2`;
     await runCmd("ffmpeg", ["-hide_banner", "-y", "-i", path.join(dir, "pic.png"), "-filter_complex", fc, "-frames:v", "1", "-q:v", "2", path.join(dir, "thumb.jpg")], 60_000);
-    const item = await storeFile(userId, { name: `thumbnail-${(v.titles[0] || post.hook).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "story"}.jpg`, type: "image/jpeg", bytes: await fs.readFile(path.join(dir, "thumb.jpg")) });
+    const item = await storeFile(userId, { name: `thumbnail-${(v.titles[0] || post.hook).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "story"}.jpg`, type: "image/jpeg", bytes: await fs.readFile(path.join(dir, "thumb.jpg")) }, { made: true });
     await saveStory({ ...rec, thumbnailId: item.id });
     return item;
   } finally {
@@ -288,7 +288,8 @@ export async function storyPackage(storyId: string): Promise<{ name: string; byt
   text("youtube-description.txt", youtubeText(post));
   const add = async (id: string | undefined, name: string) => {
     const m = id ? await db().get<MediaItem>("media", id) : null;
-    if (m) files.push({ name: `${slug}/${name}.${m.storagePath.split(".").pop()}`, data: await readFile(m) });
+    // The copy people get: on plans with the watermark, what Vueio made carries it here too.
+    if (m) files.push({ name: `${slug}/${name}.${m.storagePath.split(".").pop()}`, data: await readPublic(m) });
   };
   for (const [i, s] of v.scenes.entries()) await add(s.mediaId ?? s.painted?.mediaId, `scenes/${String(i + 1).padStart(2, "0")}`);
   await add(post.render?.status === "done" ? post.render.mediaId : undefined, "video");

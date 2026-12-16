@@ -1,5 +1,6 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Copy, Download, Images, Play, Send, Trash2, Upload, X } from "lucide-react";
 import { useApp } from "@/lib/store";
@@ -8,7 +9,7 @@ import type { MediaItem } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Badge, Button, Card, Empty, PageHeader } from "@/components/ui";
 
-type Item = MediaItem & { url: string };
+type Item = Omit<MediaItem, "branded"> & { url: string; watermarked?: boolean };
 const mb = (b: number) => (b >= 1024 ** 3 ? `${(b / 1024 ** 3).toFixed(1)} GB` : `${(b / 1024 ** 2).toFixed(1)} MB`);
 
 export default function MediaPage() {
@@ -16,6 +17,7 @@ export default function MediaPage() {
   const [items, setItems] = useState<Item[]>([]);
   const [used, setUsed] = useState(0);
   const [limit, setLimit] = useState(1);
+  const [watermark, setWatermark] = useState(false);
   const [busy, setBusy] = useState(false);
   const [drag, setDrag] = useState(false);
   const [playing, setPlaying] = useState<Item | null>(null);
@@ -25,11 +27,12 @@ export default function MediaPage() {
 
   const load = useCallback(async () => {
     try {
-      const r = await api<{ items: Item[]; usedBytes: number; limitBytes: number }>("/api/media");
+      const r = await api<{ items: Item[]; usedBytes: number; limitBytes: number; watermark?: boolean }>("/api/media");
       const list = [...r.items].sort((a, b) => b.createdAt.localeCompare(a.createdAt)); // newest first
       setItems(list);
       setUsed(r.usedBytes);
       setLimit(r.limitBytes);
+      setWatermark(!!r.watermark);
       // A link to one video (/media?play=…, e.g. from "Your video is ready") opens it straight away.
       const want = new URLSearchParams(window.location.search).get("play");
       const hit = want ? list.find((m) => m.id === want) : undefined;
@@ -99,6 +102,12 @@ export default function MediaPage() {
           <input type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/quicktime,audio/mpeg,audio/wav,audio/x-wav,audio/mp4,audio/x-m4a" className="sr-only" disabled={busy} onChange={(e) => { upload(e.target.files); e.target.value = ""; }} />
         </label>
         <p className="mt-3 text-xs text-white/50">Only upload content you own or have rights to, and that follows each platform's rules. Explicit or nude media is never published automatically.</p>
+        {watermark && (
+          <p className="mt-2 text-xs text-white/50">
+            Videos and pictures Vueio makes on your plan carry a small &ldquo;Made with Vueio&rdquo; watermark, and videos end on a short Vueio card. Your uploads stay as they are.{" "}
+            <Link href="/plans" className="text-mint-300 underline">Unlimited</Link> removes it, including from everything you&rsquo;ve already made.
+          </p>
+        )}
       </Card>
 
       {items.length ? (

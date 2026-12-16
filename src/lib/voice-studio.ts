@@ -146,7 +146,7 @@ export async function changeVoice(userId: string, o: { mediaId: string; voiceId:
     if (m.kind === "video") {
       const out = path.join(dir, "out.mp4");
       await ff(["-i", src, "-i", conv, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]);
-      return storeFile(userId, { name: `voice-changed-${slug(m.name)}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true });
+      return storeFile(userId, { name: `voice-changed-${slug(m.name)}.mp4`, type: "video/mp4", bytes: await fs.readFile(out) }, { uncapped: true, made: true });
     }
     return storeFile(userId, { name: `voice-changed-${slug(m.name)}.mp3`, type: "audio/mpeg", bytes: await mp3(await fs.readFile(conv)) });
   });
@@ -246,7 +246,7 @@ export async function dub(userId: string, o: DubOptions, deps: { hear?: (file: s
       await ff(["-i", src, "-i", newSound, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", "-movflags", "+faststart", out]);
       video = await fs.readFile(out);
     }
-    return storeFile(userId, { name: `${name}.mp4`, type: "video/mp4", bytes: video }, { uncapped: true });
+    return storeFile(userId, { name: `${name}.mp4`, type: "video/mp4", bytes: video }, { uncapped: true, made: true });
   });
 }
 
@@ -255,7 +255,7 @@ export async function lipSync(userId: string, o: { videoId: string; audioId: str
   const v = await media(o.videoId, ["video"], "a video with a face in it");
   const a = await media(o.audioId, ["audio", "video"], "the speech (a recording)");
   const out = await ownLipsync({ video: await readFile(v), audio: await readFile(a) });
-  return storeFile(userId, { name: `lipsync-${slug(v.name)}.mp4`, type: "video/mp4", bytes: out }, { uncapped: true });
+  return storeFile(userId, { name: `lipsync-${slug(v.name)}.mp4`, type: "video/mp4", bytes: out }, { uncapped: true, made: true });
 }
 
 export const AVATAR_MOTION =
@@ -267,7 +267,7 @@ export async function makeAvatar(userId: string, o: { pictureId: string; aspect:
   const speech = "mediaId" in o.audio ? await readFile(await media(o.audio.mediaId, ["audio"], "a recording")) : await speak(o.audio.text, o.audio.language, o.audio.voiceId);
   const clip = await ownClip({ prompt: [AVATAR_MOTION, o.direction?.trim()].filter(Boolean).join(" "), start: { bytes: await readFile(pic), mime: pic.type }, aspect: o.aspect, seconds: 5 });
   const out = await ownLipsync({ video: clip, audio: speech });
-  return storeFile(userId, { name: `avatar-${slug(pic.name)}.mp4`, type: "video/mp4", bytes: out }, { uncapped: true });
+  return storeFile(userId, { name: `avatar-${slug(pic.name)}.mp4`, type: "video/mp4", bytes: out }, { uncapped: true, made: true });
 }
 
 /** Seconds of sound in a Media Library file (for pricing). */

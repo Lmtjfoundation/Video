@@ -368,7 +368,7 @@ export async function runEpisode(id: string, say: (m: string) => void): Promise<
 
     // 10 · Into the Media Library.
     if (!r.mediaId) {
-      const item = await storeFilePath(r.owner, { name: `${plan.series} - ${plan.title}.mp4`.replace(/[\\/:*?"<>|]/g, ""), type: "video/mp4", path: out }, { mature: !!plan.mature });
+      const item = await storeFilePath(r.owner, { name: `${plan.series} - ${plan.title}.mp4`.replace(/[\\/:*?"<>|]/g, ""), type: "video/mp4", path: out }, { mature: !!plan.mature, made: true });
       r.mediaId = item.id;
     }
     await step("done", `“${plan.title}” is ready: ${Math.round(tl.total)} seconds, ${allShots(plan).length} shots.`, 100);

@@ -5,6 +5,7 @@ import { PricingTable } from "@/components/pricing";
 import { LegalFooter } from "@/components/legal-footer";
 import { AdPlayer } from "@/components/ad-player";
 import { plansPayload } from "@/lib/plans-public";
+import { appUrl } from "@/lib/app-url";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ const TITLE = "Vueio: your whole AI studio in one app";
 const DESCRIPTION = "Pictures, videos, voices, music and sound effects made by Vueio's own AI, then posted to TikTok, Instagram, YouTube and Facebook for you. Start free, no card needed.";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const base = (process.env.APP_URL || "https://ghostpost.eastus.cloudapp.azure.com").replace(/\/$/, "");
+  const base = appUrl();
   const image = `${base}/promo/ad-2026-share.jpg`;
   return {
     title: TITLE,

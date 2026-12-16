@@ -1,6 +1,7 @@
 import { authed, fail, ok } from "@/lib/http-api";
 import { deleteFile, listMedia, signedUrl, storeFile, usedBytes } from "@/lib/media";
 import { planById } from "@/lib/plans";
+import { watermarkFree } from "@/lib/watermark";
 import { log } from "@/lib/repo";
 import { db } from "@/lib/db";
 import type { MediaItem } from "@/lib/types";
@@ -8,14 +9,23 @@ import type { MediaItem } from "@/lib/types";
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
-/** List uploads with short-lived preview links, plus storage usage. */
+/**
+ * List uploads with short-lived preview links, plus storage usage. A file Vueio made is listed as the link serves it
+ * (watermarked on plans that carry the watermark: its size and length); `watermark` tells the page to say so.
+ */
 export const GET = authed(async (_req, user) => {
   const items = await listMedia();
   const used = items.reduce((s, m) => s + m.size, 0);
+  const clean = watermarkFree(user);
   return ok({
-    items: items.map((m) => ({ ...m, url: signedUrl(user.id, m.id, 3600) })),
+    items: items.map(({ branded, ...m }) => ({
+      ...m,
+      ...(branded && !clean ? { size: branded.size, durationSec: branded.durationSec ?? m.durationSec, watermarked: true } : {}),
+      url: signedUrl(user.id, m.id, 3600),
+    })),
     usedBytes: used,
     limitBytes: planById(user.plan).storageMb * 1024 * 1024,
+    watermark: !clean,
   });
 });
 

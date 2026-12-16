@@ -187,7 +187,7 @@ export const POST = authed(async (req, user) => {
         const mp4 = await azurePresenter({ script, voice, avatar, style, background, captions: b.captions === true });
         const { storeFile } = await import("@/lib/media");
         const slug = stripTags(script).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "presenter";
-        return (await storeFile(user.id, { name: `presenter-${slug}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true })).name;
+        return (await storeFile(user.id, { name: `presenter-${slug}.mp4`, type: "video/mp4", bytes: mp4 }, { uncapped: true, made: true })).name;
       };
       break;
     }

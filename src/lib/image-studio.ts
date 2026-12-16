@@ -75,7 +75,7 @@ export async function makeStudioImage(userId: string, o: ImageStudioInput): Prom
   const img = await makeImage({ prompt, refs, aspect: o.aspect, size: "2K" });
   const type = img.mimeType === "image/jpeg" ? "image/jpeg" : img.mimeType === "image/webp" ? "image/webp" : "image/png";
   const slug = o.prompt.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "picture";
-  return storeFile(userId, { name: `${STUDIO_PREFIX}${o.mode}-${slug}.${type.split("/")[1]}`, type, bytes: img.bytes });
+  return storeFile(userId, { name: `${STUDIO_PREFIX}${o.mode}-${slug}.${type.split("/")[1]}`, type, bytes: img.bytes }, { made: true });
 }
 
 export interface ImageToolInput {
@@ -162,11 +162,11 @@ export async function makeToolImage(userId: string, o: ImageToolInput): Promise<
   if (t.cost !== "image") {
     const op = o.tool === "upscale" ? "upscale" : "remove-bg";
     const bytes = await ownImageTool({ op, image: await readFile(m), mime: m.type, scale: o.scale === 2 ? 2 : 4 });
-    return storeFile(userId, { name: `${STUDIO_PREFIX}${o.tool}-${base}.png`, type: "image/png", bytes }, { uncapped: true });
+    return storeFile(userId, { name: `${STUDIO_PREFIX}${o.tool}-${base}.png`, type: "image/png", bytes }, { uncapped: true, made: true });
   }
   const { prompt, refs } = await toolRequest(o, await picture(m.id));
   const aspect = o.tool === "expand" && o.aspect ? o.aspect : await shapeOf(m);
   const img = await makeImage({ prompt, refs, aspect, size: "2K" });
   const type = img.mimeType === "image/jpeg" ? "image/jpeg" : img.mimeType === "image/webp" ? "image/webp" : "image/png";
-  return storeFile(userId, { name: `${STUDIO_PREFIX}${o.tool}-${base}.${type.split("/")[1]}`, type, bytes: img.bytes });
+  return storeFile(userId, { name: `${STUDIO_PREFIX}${o.tool}-${base}.${type.split("/")[1]}`, type, bytes: img.bytes }, { made: true });
 }

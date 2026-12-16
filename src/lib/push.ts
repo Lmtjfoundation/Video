@@ -4,6 +4,7 @@ import { getUser } from "./auth";
 import { gdb } from "./db";
 import { emailReady, sendEmail } from "./email";
 import { getSettings, kvGet, kvSet } from "./repo";
+import { appUrl } from "./app-url";
 
 /**
  * "It's ready" when the app is closed: a web push to each of the person's devices (lock screen, desktop) and, for
@@ -65,7 +66,7 @@ export async function notifyFinished(userId: string, j: { kind: string; title: s
   if (subs.length) {
     try {
       const { publicKey, privateKey } = await vapidKeys();
-      const contact = process.env.SUPPORT_EMAIL ? `mailto:${process.env.SUPPORT_EMAIL}` : (process.env.APP_URL || "https://ghostpost.eastus.cloudapp.azure.com");
+      const contact = process.env.SUPPORT_EMAIL ? `mailto:${process.env.SUPPORT_EMAIL}` : appUrl();
       webpush.setVapidDetails(contact, publicKey, privateKey);
       for (const s of subs) {
         try {
@@ -85,7 +86,7 @@ export async function notifyFinished(userId: string, j: { kind: string; title: s
     if (!(await getSettings()).notifyEmail || !(await emailReady())) return;
     const user = await getUser(userId);
     if (!user?.email) return;
-    const base = (process.env.APP_URL || "https://ghostpost.eastus.cloudapp.azure.com").replace(/\/$/, "");
+    const base = appUrl();
     const link = base + msg.url;
     const safe = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
     await sendEmail({

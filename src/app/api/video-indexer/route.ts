@@ -123,8 +123,9 @@ export const POST = authed(async (req, user) => {
   const media = b.mediaId ? await db().get<MediaItem>("media", b.mediaId) : null;
   if (!media || media.kind !== "video") return fail("Pick a video from your Media Library.", 404);
 
-  // Video Indexer downloads the video from a signed link that lasts two days.
-  const url = signedUrl(user.id, media.id, 2 * 86400);
+  // Video Indexer downloads the video from a signed link that lasts two days: the original, so the study sees the
+  // video itself, not Vueio's watermark and end card.
+  const url = signedUrl(user.id, media.id, 2 * 86400, { original: true });
   const seconds = media.durationSec || (await mediaDuration(url).catch(() => 0));
   if (!seconds) return fail("Couldn't read how long this video is. Try uploading it again.");
   if (seconds > MAX_STUDY_SECONDS) return fail(`Study videos up to ${MAX_STUDY_SECONDS / 60} minutes long. This one is ${Math.ceil(seconds / 60)} minutes.`);
