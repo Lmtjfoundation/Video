@@ -1,5 +1,5 @@
 import { CINEMATIC_PAGES, MOTION_ONLY } from "./product";
-import { Activity, AudioLines, BookOpenText, CalendarDays, Clapperboard, Code2, Compass, CreditCard, Feather, Film, FlaskConical, Flame, FolderOpen, Images, LayoutDashboard, Library, Lightbulb, ListVideo, MessageSquare, MessagesSquare, Mic, Music2, Palette, Rocket, ScanSearch, ScrollText, Settings, Share2, ShieldCheck, Sparkles, UserRound, Video, Wand2, Workflow } from "lucide-react";
+import { Activity, AudioLines, BookOpenText, CalendarDays, Clapperboard, Code2, Compass, CreditCard, Feather, Film, FlaskConical, Flame, FolderOpen, Images, LayoutDashboard, Library, Lightbulb, ListVideo, MessageSquare, MessagesSquare, Mic, Music2, Palette, PersonStanding, Rocket, ScanSearch, ScrollText, Settings, Share2, ShieldCheck, Sparkles, UserRound, Video, Wand2, Workflow } from "lucide-react";
 
 export type Tool = { href: string; label: string; blurb: string; icon: typeof Activity; badge?: "pending" | "review"; group?: string };
 export type Section = { key: string; href: string; label: string; short: string; blurb: string; icon: typeof Activity; tools: Tool[]; admin?: boolean };
@@ -35,6 +35,7 @@ export const SECTIONS: Section[] = [
       { group: "Movies & series", href: "/stories", label: "Story Studio", icon: BookOpenText, blurb: "Turn an idea into a story, then into posts or videos." },
       // Sound & video tools.
       { group: "Sound & video tools", href: "/video-tools", label: "Video Tools", icon: Video, blurb: "Trim, caption, resize, restyle and relight videos." },
+      { group: "Sound & video tools", href: "/motion-studio", label: "Motion Studio", icon: PersonStanding, blurb: "Motion transfer and motion control: your characters perform the moves from your clips, with many reference slots." },
       { group: "Sound & video tools", href: "/voice-lab", label: "Voice Lab", icon: AudioLines, blurb: "Text to speech, voice design, cloning, clean-up and captions." },
       { group: "Sound & video tools", href: "/voice-lab?tab=record", label: "Record Voice", icon: Mic, blurb: "Record your own voice for a clone or a voiceover." },
       { group: "Sound & video tools", href: "/create", label: "Music & Sound", icon: Wand2, blurb: "Music, sound effects and footage from a description." },
