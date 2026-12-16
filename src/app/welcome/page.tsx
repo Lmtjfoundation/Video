@@ -14,12 +14,12 @@ const DESCRIPTION = "Pictures, videos, voices, music and sound effects made by V
 
 export async function generateMetadata(): Promise<Metadata> {
   const base = appUrl();
-  const image = `${base}/promo/ad-2026-share.jpg`;
+  const image = `${base}/promo/vueio-ad-share.jpg`;
   return {
     title: TITLE,
     description: DESCRIPTION,
     alternates: { canonical: `${base}/welcome` },
-    openGraph: { type: "website", url: `${base}/welcome`, title: TITLE, description: DESCRIPTION, siteName: "Vueio", images: [{ url: image, width: 1200, height: 630 }], videos: [{ url: `${base}/promo/studio-ad-web.mp4`, type: "video/mp4", width: 720, height: 1280 }] },
+    openGraph: { type: "website", url: `${base}/welcome`, title: TITLE, description: DESCRIPTION, siteName: "Vueio", images: [{ url: image, width: 1200, height: 630 }], videos: [{ url: `${base}/promo/vueio-ad-web.mp4`, type: "video/mp4", width: 720, height: 1280 }] },
     twitter: { card: "summary_large_image", title: TITLE, description: DESCRIPTION, images: [image] },
   };
 }
@@ -71,7 +71,7 @@ export default async function WelcomePage() {
 
       <section className="grid grid-cols-1 items-center gap-10 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="min-w-0">
-          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 text-xs font-medium text-mint-300"><Sparkles className="h-3.5 w-3.5" /> The ad on this page was made with Vueio</p>
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-mint-400/30 bg-mint-400/10 px-3 py-1 text-xs font-medium text-mint-300"><Sparkles className="h-3.5 w-3.5" /> Every picture, clip and voice in this ad came from Vueio</p>
           <h1 className="text-4xl font-semibold tracking-tight text-white sm:text-5xl">Your whole AI studio in one app.</h1>
           <p className="mt-4 max-w-xl text-lg text-white/65">Pictures, videos, voices, music and sound effects, made by Vueio&apos;s own AI. Then it writes the captions and posts to TikTok, Instagram, YouTube and Facebook for you.</p>
           <div className="mt-8 flex flex-wrap gap-3">
@@ -81,7 +81,7 @@ export default async function WelcomePage() {
           <p className="mt-3 text-sm text-white/50">No card needed. Free plan: 30 AI credits and 30 posts a month.</p>
         </div>
         <div className="mx-auto w-full max-w-[340px]">
-          <AdPlayer src="/promo/studio-ad-web.mp4" webm="/promo/studio-ad-web.webm" poster="/promo/studio-ad.jpg" />
+          <AdPlayer src="/promo/vueio-ad-web.mp4" webm="/promo/vueio-ad-web.webm" poster="/promo/vueio-ad.jpg" />
         </div>
       </section>
 

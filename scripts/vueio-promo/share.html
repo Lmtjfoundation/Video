@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vueio share image</title>
+<!--
+  The picture link previews show for the welcome page (Open Graph, 1200x630), in the ad's look. Drawn by render.mjs:
+    node scripts/vueio-promo/render.mjs --page share.html --size 1200x630 --at 0 ...
+-->
+<style>
+  @font-face { font-family: "Poppins"; font-weight: 400; src: url("/repo/assets/fonts/Poppins-Regular.ttf"); }
+  @font-face { font-family: "Poppins"; font-weight: 500; src: url("/repo/assets/fonts/Poppins-Medium.ttf"); }
+  @font-face { font-family: "Poppins"; font-weight: 700; src: url("/repo/assets/fonts/Poppins-Bold.ttf"); }
+  :root { --ink: #07080b; --mint3: #7dfcc6; --mint-grad: linear-gradient(135deg, #7dfcc6 0%, #3ef0a8 52%, #16d68c 100%); }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1200px; height: 630px; overflow: hidden; background: var(--ink); color: #fff;
+    font-family: "Poppins", sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  .glow { position: absolute; border-radius: 50%; }
+  .g1 { left: 560px; top: -160px; width: 900px; height: 900px; background: radial-gradient(circle, rgba(22,214,140,.40), rgba(22,214,140,0) 66%); }
+  .g2 { left: -320px; top: 250px; width: 820px; height: 820px; background: radial-gradient(circle, rgba(64,120,255,.26), rgba(64,120,255,0) 68%); }
+  .g3 { left: -200px; top: -420px; width: 760px; height: 760px; background: radial-gradient(circle, rgba(150,92,255,.22), rgba(150,92,255,0) 68%); }
+  .dots { position: absolute; inset: 0; background-image: radial-gradient(circle, rgba(255,255,255,.07) 1.2px, transparent 1.7px); background-size: 30px 30px; }
+  .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 45% 50%, rgba(0,0,0,0) 55%, rgba(0,0,0,.55) 100%); }
+
+  #brand { position: absolute; left: 72px; top: 64px; display: flex; align-items: center; gap: 16px; font-size: 38px; font-weight: 700; letter-spacing: -0.03em; }
+  #brand .tile { width: 60px; height: 60px; border-radius: 17px; background: var(--mint-grad); display: grid; place-items: center; box-shadow: 0 0 40px rgba(62,240,168,.35); }
+  h1 { position: absolute; left: 72px; top: 166px; width: 580px; margin: 0; font-size: 57px; line-height: 1.06; letter-spacing: -0.035em; font-weight: 700; }
+  h1 .m { color: var(--mint3); text-shadow: 0 0 40px rgba(62,240,168,.35); }
+  .sub { position: absolute; left: 72px; top: 316px; width: 540px; margin: 0; font-size: 22px; line-height: 1.5; color: rgba(255,255,255,.74); }
+  .cta { position: absolute; left: 72px; top: 436px; padding: 17px 32px; border-radius: 999px; background: var(--mint-grad); color: var(--ink);
+    font-size: 24px; font-weight: 700; box-shadow: 0 14px 40px rgba(62,240,168,.3); }
+  .link { position: absolute; left: 74px; top: 528px; font-size: 19px; font-weight: 500; color: var(--mint3); letter-spacing: 0.005em; }
+
+  .card { position: absolute; border-radius: 22px; overflow: hidden; border: 2px solid rgba(255,255,255,.18); box-shadow: 0 30px 80px rgba(0,0,0,.6); background: #111; }
+  .card img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .tools { position: absolute; left: 660px; width: 520px; top: 566px; text-align: center; font-size: 16px; font-weight: 500; color: rgba(255,255,255,.62); letter-spacing: 0.01em; }
+  .tools b { color: var(--mint3); font-weight: 500; padding: 0 8px; }
+  #cL { left: 676px; top: 120px; width: 216px; height: 384px; transform: rotate(-8deg); }
+  #cR { left: 946px; top: 120px; width: 216px; height: 384px; transform: rotate(8deg); }
+  #cM { left: 795px; top: 58px; width: 262px; height: 466px; z-index: 2; box-shadow: 0 36px 90px rgba(0,0,0,.7), 0 0 60px rgba(62,240,168,.18); }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div><div class="dots"></div><div class="vig"></div>
+  <div id="brand"><div class="tile"><svg viewBox="0 0 24 24" width="38" height="38"><path class="pulse" d="" fill="none" stroke="#07080b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>Vueio</div>
+  <h1>Type an idea.<br><span class="m">Get a finished video.</span></h1>
+  <p class="sub">Vueio writes it, paints it, voices it and scores it. Then it posts for you on TikTok, Instagram, YouTube and more.</p>
+  <div class="cta">Start free · no card needed</div>
+  <div class="link" id="link"></div>
+  <div class="card" id="cL"><img src="/media/stills/h1.jpg"></div>
+  <div class="card" id="cR"><img src="/media/jet/0036.jpg"></div>
+  <div class="card" id="cM"><img src="/media/stills/c1.jpg"></div>
+  <div class="tools">Story to Video<b>·</b>Characters<b>·</b>Cinematic films</div>
+</div>
+<script>
+  "use strict";
+  const PULSE = "M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2";
+  window.init = async (data) => {
+    for (const p of document.querySelectorAll("path.pulse")) p.setAttribute("d", PULSE);
+    document.getElementById("link").textContent = data.timeline.link;
+    await document.fonts.ready;
+    await Promise.all([...document.images].map((i) => i.decode().catch(() => {})));
+    return { fonts: [...document.fonts].filter((f) => f.status === "loaded").length };
+  };
+  window.render = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+</script>
+</body>
+</html>

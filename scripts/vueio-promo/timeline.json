@@ -1,0 +1,25 @@
+{
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "duration": 32.0,
+  "bpm": 120,
+  "link": "vuio.net",
+  "url": "https://vuio.net",
+  "vo": { "a1": 0.30, "a2": 3.75, "a3": 5.35, "n1": 8.75, "n2": 12.85, "n3": 16.65, "a4": 19.75, "a5": 23.15, "a6": 25.70, "a7": 28.36 },
+  "scenes": {
+    "hook": [0.0, 3.5],
+    "ui": [3.5, 8.5],
+    "story": [8.5, 19.5],
+    "chars": [19.5, 23.0],
+    "film": [23.0, 25.5],
+    "auto": [25.5, 28.0],
+    "end": [28.0, 32.0]
+  },
+  "hookCuts": [0.0, 1.0, 1.5, 2.0, 2.5],
+  "storyCuts": [8.5, 12.5, 16.5],
+  "filmCuts": [23.0, 23.75, 24.5],
+  "ui": { "typeStart": 3.85, "typeEnd": 5.0, "click": 5.15, "zoom": 8.2 },
+  "idea": "The 2019 Dresden jewel heist, as a true-crime short",
+  "jet": { "file": "out/jet-10s-hd.mp4", "fps": 24 }
+}

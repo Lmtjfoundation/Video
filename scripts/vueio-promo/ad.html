@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vueio ad</title>
+<!--
+  The Vueio ad, drawn by the browser one frame at a time: render.mjs calls window.render(t) for every frame and takes a
+  screenshot. Nothing here moves on its own (no CSS transitions or animations), so every frame is exactly repeatable.
+  Paths: /repo/... is the repository, /media/... holds the prepared pictures and the JET frames.
+-->
+<style>
+  @font-face { font-family: "Poppins"; font-weight: 400; src: url("/repo/assets/fonts/Poppins-Regular.ttf"); }
+  @font-face { font-family: "Poppins"; font-weight: 500; src: url("/repo/assets/fonts/Poppins-Medium.ttf"); }
+  @font-face { font-family: "Poppins"; font-weight: 700; src: url("/repo/assets/fonts/Poppins-Bold.ttf"); }
+  @font-face { font-family: "Bebas"; src: url("/repo/assets/fonts/BebasNeue-Regular.ttf"); }
+
+  :root {
+    --ink: #07080b; --ink2: #0e1117; --mint3: #7dfcc6; --mint4: #3ef0a8; --mint5: #16d68c;
+    --mint-grad: linear-gradient(135deg, #7dfcc6 0%, #3ef0a8 52%, #16d68c 100%);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #000; }
+  #stage { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--ink); color: #fff;
+    font-family: "Poppins", sans-serif; -webkit-font-smoothing: antialiased; text-rendering: geometricPrecision; }
+  .layer, .shot { position: absolute; inset: 0; }
+  .shot { overflow: hidden; }
+  .shot img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform-origin: 50% 50%; }
+  .abs { position: absolute; }
+  .hidden { visibility: hidden; }
+  .word { display: inline-block; white-space: pre; }
+
+  /* Brand background: Vueio's ink with mint, blue and violet light and a fine dot grid (as on the watermark end card). */
+  #bg { background: var(--ink); }
+  #bg .glow { position: absolute; border-radius: 50%; }
+  #bg .g1 { width: 1100px; height: 1100px; background: radial-gradient(circle, rgba(22,214,140,.42), rgba(22,214,140,0) 68%); }
+  #bg .g2 { width: 1000px; height: 1000px; background: radial-gradient(circle, rgba(64,120,255,.30), rgba(64,120,255,0) 68%); }
+  #bg .g3 { width: 900px; height: 900px; background: radial-gradient(circle, rgba(150,92,255,.24), rgba(150,92,255,0) 68%); }
+  #bg .dots { position: absolute; inset: -40px; background-image: radial-gradient(circle, rgba(255,255,255,.07) 1.4px, transparent 1.9px); background-size: 38px 38px; }
+  #bg .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 52%, rgba(0,0,0,.62) 100%); }
+
+  .glass { background: linear-gradient(180deg, rgba(255,255,255,.085), rgba(255,255,255,.04)); border: 1.5px solid rgba(255,255,255,.13);
+    box-shadow: 0 40px 120px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.08); backdrop-filter: blur(28px); }
+  .logo-tile { display: grid; place-items: center; background: var(--mint-grad); box-shadow: 0 0 60px rgba(62,240,168,.35); }
+  .headline { position: absolute; left: 0; right: 0; text-align: center; font-weight: 700; letter-spacing: -0.02em; line-height: 1.08; }
+  .mint { color: var(--mint3); }
+  .shadow-text { text-shadow: 0 6px 30px rgba(0,0,0,.55), 0 2px 6px rgba(0,0,0,.6); }
+
+  /* Scene 1: hook */
+  #hookShade { background: linear-gradient(180deg, rgba(7,8,11,.35) 0%, rgba(7,8,11,0) 22%, rgba(7,8,11,0) 48%, rgba(7,8,11,.82) 100%); }
+  #hookT1, #hookT2 { position: absolute; left: 60px; right: 60px; text-align: center; font-weight: 700; letter-spacing: -0.025em; }
+  #hookT1 { top: 1225px; font-size: 128px; line-height: 1; }
+  #hookT2 { top: 1190px; }
+  #hookT2 .a { font-size: 82px; line-height: 1.1; }
+  #hookT2 .b { font-size: 120px; line-height: 1.08; color: var(--mint3); text-shadow: 0 0 50px rgba(62,240,168,.45), 0 6px 30px rgba(0,0,0,.6); }
+
+  /* Scene 2: Story to Video in the app */
+  #uiHead { top: 410px; font-size: 78px; height: 100px; }
+  #uiHead span { position: absolute; left: 0; right: 0; top: 0; }
+  #card { left: 72px; top: 640px; width: 936px; height: 782px; border-radius: 48px; }
+  #card .logo-tile { position: absolute; left: 56px; top: 56px; width: 84px; height: 84px; border-radius: 24px; box-shadow: none; }
+  #card .title { position: absolute; left: 164px; top: 54px; font-size: 46px; font-weight: 700; letter-spacing: -0.01em; }
+  #card .sub { position: absolute; left: 164px; top: 112px; font-size: 28px; color: rgba(255,255,255,.55); }
+  #tabs { position: absolute; left: 56px; top: 186px; display: flex; gap: 14px; }
+  .tab { height: 60px; padding: 0 24px; border-radius: 16px; display: flex; align-items: center; font-size: 26px; font-weight: 500; background: rgba(255,255,255,.06); color: rgba(255,255,255,.72); }
+  .tab.on { background: var(--mint4); color: var(--ink); }
+  #box { position: absolute; left: 56px; top: 278px; width: 824px; height: 300px; border-radius: 30px; background: rgba(0,0,0,.38); border: 2px solid rgba(255,255,255,.12); padding: 30px 34px; font-size: 40px; line-height: 1.38; }
+  #ph { color: rgba(255,255,255,.32); }
+  #caret { display: inline-block; width: 4px; height: 50px; margin-left: 3px; background: var(--mint3); vertical-align: -9px; border-radius: 2px; }
+  #btn { position: absolute; left: 56px; top: 610px; width: 824px; height: 116px; border-radius: 30px; background: var(--mint-grad); color: var(--ink);
+    display: flex; align-items: center; justify-content: center; gap: 16px; font-size: 40px; font-weight: 700; box-shadow: 0 18px 50px rgba(62,240,168,.32); }
+  #btnRing { position: absolute; left: 56px; top: 610px; width: 824px; height: 116px; border-radius: 30px; border: 4px solid var(--mint3); }
+  #cursor { left: 0; top: 0; width: 70px; height: 70px; filter: drop-shadow(0 6px 10px rgba(0,0,0,.5)); }
+  #prog { position: absolute; inset: 0; }
+  #prog .status { position: absolute; left: 56px; top: 186px; font-size: 34px; font-weight: 500; color: rgba(255,255,255,.85); }
+  #prog .pct { position: absolute; right: 56px; top: 186px; font-size: 34px; font-weight: 700; color: var(--mint3); }
+  #prog .track { position: absolute; left: 56px; top: 250px; width: 824px; height: 10px; border-radius: 5px; background: rgba(255,255,255,.1); overflow: hidden; }
+  #prog .fill { height: 100%; width: 0; border-radius: 5px; background: var(--mint-grad); box-shadow: 0 0 18px rgba(62,240,168,.6); }
+  .row { position: absolute; left: 56px; width: 824px; height: 82px; }
+  .row .ic { position: absolute; left: 0; top: 13px; width: 56px; height: 56px; }
+  .row .name { position: absolute; left: 82px; top: 18px; font-size: 34px; font-weight: 500; }
+  .row .det { position: absolute; right: 0; top: 0; height: 82px; display: flex; align-items: center; gap: 10px; font-size: 26px; color: rgba(255,255,255,.55); }
+  .thumb { width: 42px; height: 74px; border-radius: 9px; overflow: hidden; border: 1.5px solid rgba(255,255,255,.25); }
+  .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .bars { display: flex; align-items: center; gap: 6px; height: 50px; }
+  .bars i { display: block; width: 7px; border-radius: 4px; background: var(--mint3); }
+  .chip { padding: 8px 18px; border-radius: 14px; background: rgba(62,240,168,.14); color: var(--mint3); font-size: 24px; font-weight: 500; }
+  #zoomShot { position: absolute; overflow: hidden; }
+  #zoomShot img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  /* Scene 3: the finished story video playing */
+  #storyShade { background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,0) 18%, rgba(0,0,0,0) 52%, rgba(0,0,0,.62) 82%, rgba(0,0,0,.7) 100%); }
+  #storyVig { background: radial-gradient(ellipse at 50% 45%, rgba(0,0,0,0) 55%, rgba(0,0,0,.5) 100%); }
+  #player { left: 72px; top: 118px; width: 936px; }
+  #player .track { height: 8px; border-radius: 4px; background: rgba(255,255,255,.25); overflow: hidden; }
+  #player .fill { height: 100%; width: 0; background: #fff; border-radius: 4px; }
+  #player .label { margin-top: 22px; display: flex; align-items: center; gap: 14px; font-size: 28px; font-weight: 500; color: rgba(255,255,255,.92); text-shadow: 0 2px 10px rgba(0,0,0,.5); }
+  #player .dot { width: 14px; height: 14px; border-radius: 50%; background: var(--mint4); box-shadow: 0 0 12px var(--mint4); }
+  #player .time { margin-left: auto; color: rgba(255,255,255,.7); font-variant-numeric: tabular-nums; }
+  #caps { position: absolute; left: 70px; right: 70px; top: 1270px; text-align: center; }
+  .cap { position: absolute; left: 0; right: 0; top: 0; font-size: 78px; font-weight: 700; line-height: 1.12; letter-spacing: -0.015em; word-spacing: 0.1em;
+    text-shadow: 0 5px 24px rgba(0,0,0,.75), 0 2px 4px rgba(0,0,0,.8); }
+
+  /* Scene 4: characters */
+  #charsHead { top: 215px; font-size: 100px; line-height: 1.12; }
+  .card9 { position: absolute; border-radius: 30px; overflow: hidden; border: 2px solid rgba(255,255,255,.16); box-shadow: 0 30px 80px rgba(0,0,0,.6); background: #111; }
+  .card9 img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card9 .lab { position: absolute; z-index: 2; left: 50%; bottom: 18px; transform: translateX(-50%); white-space: nowrap; padding: 8px 18px; border-radius: 14px;
+    background: rgba(7,8,11,.62); backdrop-filter: blur(10px); font-size: 26px; font-weight: 500; }
+  .card9 .lab.mint { background: var(--mint4); color: var(--ink); }
+  .card9 .ok { position: absolute; z-index: 2; right: 16px; top: 16px; width: 50px; height: 50px; border-radius: 50%; background: var(--mint4); display: grid; place-items: center; box-shadow: 0 4px 14px rgba(0,0,0,.4); }
+  #links { position: absolute; inset: 0; }
+
+  /* Scene 5: film */
+  .bar { position: absolute; left: 0; right: 0; height: 0; background: #000; }
+  #barTop { top: 0; } #barBot { bottom: 0; }
+  #filmTitle { top: 128px; left: 0; right: 0; text-align: center; font-family: "Bebas"; font-size: 50px; letter-spacing: 0.2em; color: rgba(255,255,255,.88); }
+  #filmLine { top: 1742px; left: 0; right: 0; text-align: center; font-size: 56px; font-weight: 700; letter-spacing: -0.01em; }
+
+  /* Scene 6: autopilot */
+  #autoHead { top: 330px; font-size: 96px; line-height: 1.12; }
+  #cal { left: 72px; top: 640px; width: 936px; height: 470px; border-radius: 44px; }
+  #cal .t { position: absolute; left: 44px; top: 36px; font-size: 34px; font-weight: 700; }
+  #cal .ap { position: absolute; right: 44px; top: 30px; display: flex; align-items: center; gap: 16px; font-size: 28px; font-weight: 500; color: rgba(255,255,255,.75); }
+  .toggle { position: relative; width: 88px; height: 50px; border-radius: 25px; background: rgba(255,255,255,.16); }
+  .toggle i { position: absolute; top: 5px; left: 5px; width: 40px; height: 40px; border-radius: 50%; background: #fff; }
+  .day { position: absolute; top: 116px; width: 121px; text-align: center; font-size: 24px; color: rgba(255,255,255,.5); font-weight: 500; }
+  .slot { position: absolute; top: 160px; width: 104px; height: 185px; border-radius: 16px; border: 2px dashed rgba(255,255,255,.14); }
+  .post { position: absolute; top: 160px; width: 104px; height: 185px; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+  .post img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .when { position: absolute; top: 362px; width: 121px; text-align: center; font-size: 22px; color: rgba(255,255,255,.62); font-variant-numeric: tabular-nums; }
+  #nets { position: absolute; left: 0; right: 0; top: 1200px; }
+  .net { position: absolute; height: 88px; padding: 0 30px 0 22px; border-radius: 44px; display: flex; align-items: center; gap: 16px;
+    background: rgba(255,255,255,.075); border: 1.5px solid rgba(255,255,255,.14); font-size: 32px; font-weight: 500; white-space: nowrap; }
+  .net .ok { width: 44px; height: 44px; border-radius: 50%; background: var(--mint4); display: grid; place-items: center; }
+
+  /* Scene 7: end card */
+  #endLogo { width: 220px; height: 220px; border-radius: 62px; left: 430px; top: 390px; }
+  #endGlow { left: 140px; top: 100px; width: 800px; height: 800px; border-radius: 50%; background: radial-gradient(circle, rgba(62,240,168,.38), rgba(62,240,168,0) 62%); filter: blur(30px); }
+  #endWord { top: 630px; left: 0; right: 0; text-align: center; font-size: 172px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  #endTag { top: 832px; left: 0; right: 0; text-align: center; font-size: 46px; font-weight: 500; color: rgba(255,255,255,.8); }
+  #endCta { top: 930px; left: 0; right: 0; display: flex; justify-content: center; }
+  #endCta .pill { position: relative; overflow: hidden; padding: 26px 54px; border-radius: 999px; background: var(--mint-grad); color: var(--ink);
+    font-size: 42px; font-weight: 700; box-shadow: 0 18px 60px rgba(62,240,168,.4); }
+  #endCta .shine { position: absolute; top: -20px; bottom: -20px; width: 120px; background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.65), rgba(255,255,255,0)); transform: skewX(-20deg); }
+  #endQr { left: 375px; top: 1088px; width: 330px; height: 330px; border-radius: 34px; background: #fff; display: grid; place-items: center; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  #endQr svg { width: 290px; height: 290px; display: block; }
+  #endScan { top: 1446px; left: 0; right: 0; text-align: center; font-size: 30px; font-weight: 500; color: rgba(255,255,255,.62); }
+  #endLink { top: 1500px; left: 0; right: 0; text-align: center; font-size: 38px; font-weight: 500; color: var(--mint3); letter-spacing: 0.005em; }
+  .spark { position: absolute; border-radius: 50%; background: #fff; }
+
+  #flash { background: #fff; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="bg" class="layer">
+    <div class="glow g1"></div><div class="glow g2"></div><div class="glow g3"></div>
+    <div class="dots"></div><div class="vig"></div>
+  </div>
+
+  <!-- 1. Hook: Vueio-made shots, cut on the beat -->
+  <div id="hook" class="layer">
+    <div class="shot" id="hA"><img data-video="jet"></div>
+    <div class="shot" id="hB"><img src="/media/stills/h2.jpg"></div>
+    <div class="shot" id="hC"><img src="/media/stills/c2.jpg"></div>
+    <div class="shot" id="hD"><img src="/media/stills/h1.jpg"></div>
+    <div class="shot" id="hE"><img data-video="jet"></div>
+    <div class="layer" id="hookShade"></div>
+    <div id="hookT1" class="shadow-text"></div>
+    <div id="hookT2"><div class="a shadow-text"></div><div class="b"></div></div>
+  </div>
+
+  <!-- 2. Story to Video, as it looks in the app -->
+  <div id="ui" class="layer">
+    <div id="uiHead" class="headline shadow-text"><span id="uiHead1">Type an idea.</span><span id="uiHead2" class="mint">Vueio makes the rest.</span></div>
+    <div id="card" class="abs glass">
+      <div class="logo-tile"><svg viewBox="0 0 24 24" width="50" height="50"><path class="pulse" d="" fill="none" stroke="#07080b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      <div class="title">Story to Video</div>
+      <div class="sub">New story</div>
+      <div id="form">
+        <div id="tabs"><div class="tab on">Idea</div><div class="tab">Script</div><div class="tab">Audio or video</div><div class="tab">Web link</div></div>
+        <div id="box"><span id="ph">e.g. A shy lighthouse keeper finds a message in a bottle from her younger self</span><span id="typed"></span><span id="caret"></span></div>
+        <div id="btn"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="#07080b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 14.06 4 20M14.5 4.5l1 2.5 2.5 1-2.5 1-1 2.5-1-2.5-2.5-1 2.5-1zM19 13l.6 1.4L21 15l-1.4.6L19 17l-.6-1.4L17 15l1.4-.6z"/></svg>Make the video</div>
+        <div id="btnRing"></div>
+      </div>
+      <div id="prog">
+        <div class="status">Making your video</div><div class="pct">0%</div>
+        <div class="track"><div class="fill"></div></div>
+        <div class="row" data-i="0"><svg class="ic" viewBox="0 0 56 56"></svg><div class="name">Storyboard</div><div class="det"><span class="chip">Written</span></div></div>
+        <div class="row" data-i="1"><svg class="ic" viewBox="0 0 56 56"></svg><div class="name">Pictures</div><div class="det"><div class="thumb"><img src="/media/stills/h1.jpg"></div><div class="thumb"><img src="/media/stills/h2.jpg"></div><div class="thumb"><img src="/media/stills/h3.jpg"></div></div></div>
+        <div class="row" data-i="2"><svg class="ic" viewBox="0 0 56 56"></svg><div class="name">Voice</div><div class="det"><div class="bars" id="vbars"></div></div></div>
+        <div class="row" data-i="3"><svg class="ic" viewBox="0 0 56 56"></svg><div class="name">Music</div><div class="det"><div class="bars" id="mbars"></div></div></div>
+        <div class="row" data-i="4"><svg class="ic" viewBox="0 0 56 56"></svg><div class="name">Captions</div><div class="det"><span class="chip">Word by word</span></div></div>
+      </div>
+    </div>
+    <svg id="cursor" class="abs" viewBox="0 0 32 32"><path d="M6 3 L6 25.5 L11.6 20.4 L15.4 29 L19.6 27.2 L15.8 18.8 L23.5 18.8 Z" fill="#fff" stroke="#07080b" stroke-width="1.6" stroke-linejoin="round"/></svg>
+  </div>
+  <div id="zoomShot"><img src="/media/stills/h1.jpg"></div>
+
+  <!-- 3. The finished story video -->
+  <div id="story" class="layer">
+    <div class="shot" id="sA"><img src="/media/stills/h1.jpg"></div>
+    <div class="shot" id="sB"><img src="/media/stills/h2.jpg"></div>
+    <div class="shot" id="sC"><img src="/media/stills/h3.jpg"></div>
+    <div class="layer" id="storyVig"></div>
+    <div class="layer" id="storyShade"></div>
+    <div id="player" class="abs"><div class="track"><div class="fill"></div></div><div class="label"><span class="dot"></span>Story to Video<span class="time">0:00</span></div></div>
+    <div id="caps"></div>
+  </div>
+
+  <!-- 4. Characters -->
+  <div id="chars" class="layer">
+    <div id="charsHead" class="headline shadow-text"><div id="chH1">Same face.</div><div id="chH2" class="mint">Every scene.</div></div>
+    <svg id="links" viewBox="0 0 1080 1920"></svg>
+    <div class="card9" id="ref"><img src="/media/stills/c0.jpg"><div class="lab mint">Your character</div></div>
+    <div class="card9" id="k1"><div class="ok"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#07080b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="/media/stills/c1.jpg"><div class="lab">City</div></div>
+    <div class="card9" id="k3"><div class="ok"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#07080b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="/media/stills/c3.jpg"><div class="lab">Studio</div></div>
+    <div class="card9" id="k2"><div class="ok"><svg viewBox="0 0 24 24" width="30" height="30"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="#07080b" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg></div><img src="/media/stills/c2.jpg"><div class="lab">Mountain</div></div>
+  </div>
+
+  <!-- 5. Film -->
+  <div id="film" class="layer">
+    <div class="shot" id="fA"><img data-video="jet"></div>
+    <div class="shot" id="fB"><img data-video="jet"></div>
+    <div class="shot" id="fC"><img data-video="jet"></div>
+    <div class="bar" id="barTop"></div><div class="bar" id="barBot"></div>
+    <div id="filmTitle" class="abs">JET &nbsp;·&nbsp; A Vueio Original</div>
+    <div id="filmLine" class="abs">Cinematic <span class="mint">short films</span>, too.</div>
+  </div>
+
+  <!-- 6. Autopilot -->
+  <div id="auto" class="layer">
+    <div id="autoHead" class="headline shadow-text"><div id="auH1">Post everywhere.</div><div id="auH2" class="mint">On autopilot.</div></div>
+    <div id="cal" class="abs glass">
+      <div class="t">This week</div>
+      <div class="ap">Autopilot<div class="toggle"><i></i></div></div>
+    </div>
+    <div id="nets"></div>
+  </div>
+
+  <!-- 7. End card -->
+  <div id="end" class="layer">
+    <div id="endGlow" class="abs"></div>
+    <div id="sparks" class="layer"></div>
+    <div id="endLogo" class="abs logo-tile"><svg viewBox="0 0 24 24" width="140" height="140"><path class="pulse" d="" fill="none" stroke="#07080b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+    <div id="endWord" class="abs">Vueio</div>
+    <div id="endTag" class="abs">Turn any idea into a finished video.</div>
+    <div id="endCta" class="abs"><div class="pill">Start free · no card needed<div class="shine"></div></div></div>
+    <div id="endQr" class="abs"></div>
+    <div id="endScan" class="abs">Scan to start free</div>
+    <div id="endLink" class="abs"></div>
+  </div>
+
+  <div id="flash" class="layer"></div>
+</div>
+<script src="/src/ad.js"></script>
+</body>
+</html>
