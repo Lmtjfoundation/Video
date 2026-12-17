@@ -42,7 +42,10 @@ export interface ClipSlot extends TrimmedClip {
 
 export interface MotionRequest {
   workflow: MotionWorkflow;
-  /** Transfer only; "auto" picks the best engine that's switched on. */
+  /**
+   * Who films it. Transfer: "auto" picks the best engine that's switched on. Swap and Director: "engine" films on
+   * Vueio Engine; anything else uses the cloud Swap or Director when it's on, else Vueio Engine.
+   */
   engine: TransferEngine | "auto";
   characters: CharacterSlot[];
   clips: ClipSlot[];
@@ -71,8 +74,10 @@ export interface MotionRequest {
 }
 
 export interface MotionAvailability {
-  /** Vueio's own GPU engine can edit video (motion transfer, up to 5 seconds a clip). */
+  /** Vueio's own GPU engine can edit video: motion transfers of up to 5 seconds. */
   engine: boolean;
+  /** It can also film Character swap and Director shots (an engine updated with the swap task and extra pictures). */
+  engineSwap: boolean;
   /** The cloud motion engines (Motion Pro, Animate, Swap and Director) are switched on. */
   cloud: boolean;
 }
@@ -143,13 +148,18 @@ export function rateFor(engine: MotionEngineId, quality: MotionQuality): number 
 /** Credits for `seconds` of footage: per started second, at least one. */
 export const creditsFor = (engine: MotionEngineId, quality: MotionQuality, seconds: number) => rateFor(engine, quality) * Math.max(1, Math.ceil(seconds - 0.001));
 
-/** The engine a request films on. */
+/**
+ * The engine a request films on. Swap and Director run in the cloud when it's switched on, and on Vueio Engine when
+ * it isn't (or when the person picks Vueio Engine), so every workflow works with only Vueio's own GPU.
+ */
 export function engineOf(req: Pick<MotionRequest, "workflow" | "engine">, avail: MotionAvailability): MotionEngineId {
-  if (req.workflow === "swap") return "swap";
-  if (req.workflow === "director") return "director";
+  if (req.workflow === "swap" || req.workflow === "director") return req.engine === "engine" || !avail.cloud ? "engine" : req.workflow;
   if (req.engine !== "auto") return req.engine;
   return avail.cloud ? "pro" : "engine";
 }
+
+/** Pictures a Director shot on Vueio Engine can follow at once (the characters first, then the settings). */
+export const ENGINE_DIRECTOR_PICTURES = 3;
 
 export interface MotionShot {
   clip: ClipSlot;
@@ -165,6 +175,8 @@ export interface MotionPlan {
   credits: number;
   /** What has to change before it can start, in plain words. Empty when it's ready. */
   problems: string[];
+  /** What this engine will leave out or do differently (it can still start). */
+  notes: string[];
 }
 
 const fmt = (s: number) => (Math.round(s * 10) / 10).toString();
@@ -175,14 +187,19 @@ export function planMotion(req: MotionRequest, avail: MotionAvailability): Motio
   const label = ENGINE_LABEL[engine];
   const problems: string[] = [];
   if (engine === "engine" ? !avail.engine : !avail.cloud) problems.push(`${label} isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.`);
+  else if (engine === "engine" && req.workflow !== "transfer" && !avail.engineSwap)
+    problems.push(`${label} isn't switched on for ${req.workflow === "swap" ? "Character swap" : "Director shots"} yet. The admin turns it on by updating Vueio's engine.`);
   if (!req.characters.length) problems.push("Add a picture of who performs the motion.");
   if (req.characters.length > MOTION_LIMITS.characters) problems.push(`Up to ${MOTION_LIMITS.characters} characters.`);
   const maxClips = MOTION_LIMITS.clips[req.workflow];
   if (!req.clips.length) problems.push("Add at least one motion clip.");
   if (req.clips.length > maxClips) problems.push(`Up to ${maxClips} motion clips here.`);
   const { min, max } = clipBounds(engine, req.orientation);
+  // A Director shot on Vueio Engine follows the first motion clip only (a note says so); the others aren't filmed.
+  const ownDirector = req.workflow === "director" && engine === "engine";
   req.clips.forEach((c, i) => {
     if (!(c.character >= 0 && c.character < req.characters.length)) problems.push(`Clip ${i + 1}: choose who performs it.`);
+    if (ownDirector && i > 0) return;
     if (c.length < min - 0.05) problems.push(`Clip ${i + 1} is ${fmt(c.length)} s; ${label} needs at least ${min} s.`);
     else if (c.length > max + 0.05) {
       const why = engine === "pro" && req.orientation === "picture" ? " while the character faces the way the picture does (follow the clip for up to 30 s)" : "";
@@ -190,6 +207,17 @@ export function planMotion(req: MotionRequest, avail: MotionAvailability): Motio
     }
   });
   if (req.direction.length > MOTION_LIMITS.direction) problems.push(`Keep the direction under ${MOTION_LIMITS.direction} characters.`);
+  if (ownDirector) {
+    const notes: string[] = [];
+    if (req.clips.length > 1) notes.push(`${label} follows the first motion clip only; the cloud Director uses all of them.`);
+    if (req.cameraClip || req.camera !== "follow") notes.push(`${label} keeps the motion clip's own camera; camera moves and camera clips need the cloud Director.`);
+    if (req.styles.length) notes.push(`${label} leaves out the look pictures; describe the look in the direction instead.`);
+    if (req.characters.length + req.places.length > ENGINE_DIRECTOR_PICTURES) notes.push(`${label} follows ${ENGINE_DIRECTOR_PICTURES} pictures: the performer first, then the other characters, then the settings.`);
+    if (req.nativeSound) notes.push(`${label} doesn't make sound of its own; ${req.soundtrack ? "your soundtrack plays under the shot" : req.keepSound ? "the shot keeps the motion clip's sound" : "the shot is silent"}.`);
+    const seconds = req.clips.length ? Math.min(max, Math.max(0, req.clips[0].length)) : 0;
+    // No clip yet: nothing to price (the length comes from the clip).
+    return { engine, shots: [], seconds, credits: seconds > 0 ? creditsFor(engine, req.quality, seconds) : 0, problems, notes };
+  }
   if (engine === "director") {
     const refs = req.clips.reduce((s, c) => s + c.length, 0) + (req.cameraClip?.length ?? 0);
     if (refs > MOTION_LIMITS.directorReferenceSeconds + 0.05) problems.push(`${label} takes up to ${MOTION_LIMITS.directorReferenceSeconds} s of reference clips in all (now ${fmt(refs)} s). Trim them.`);
@@ -198,13 +226,13 @@ export function planMotion(req: MotionRequest, avail: MotionAvailability): Motio
     if (req.styles.length > MOTION_LIMITS.styles) problems.push(`Up to ${MOTION_LIMITS.styles} look pictures.`);
     const { min: lo, max: hi } = MOTION_LIMITS.directorSeconds;
     if (req.seconds < lo || req.seconds > hi) problems.push(`The shot can be ${lo} to ${hi} seconds long.`);
-    return { engine, shots: [], seconds: req.seconds, credits: creditsFor(engine, req.quality, req.seconds), problems };
+    return { engine, shots: [], seconds: req.seconds, credits: creditsFor(engine, req.quality, req.seconds), problems, notes: [] };
   }
   const shots = req.clips.map((clip) => {
     const seconds = Math.min(max, Math.max(0, clip.length));
     return { clip, seconds, credits: creditsFor(engine, req.quality, seconds) };
   });
-  return { engine, shots, seconds: shots.reduce((s, x) => s + x.seconds, 0), credits: shots.reduce((s, x) => s + x.credits, 0), problems };
+  return { engine, shots, seconds: shots.reduce((s, x) => s + x.seconds, 0), credits: shots.reduce((s, x) => s + x.credits, 0), problems, notes: [] };
 }
 
 // ---------- Cleaning what the page sends ----------
@@ -371,6 +399,40 @@ export function directorBrief(req: MotionRequest): DirectorBrief {
   const room = 4000 - refs.length - 2;
   const prompt = req.direction && room > 40 ? `${req.direction.slice(0, room)}\n\n${refs}` : refs;
   return { images, videos, audio, prompt: prompt.slice(0, 4000) };
+}
+
+/** The words for a character swap on Vueio Engine: the clip's person becomes the character; scene and motion stay. */
+export function swapPrompt(req: MotionRequest, clip: ClipSlot): string {
+  return [
+    "The person in the clip becomes the character from the reference picture, with the same face, hair, body and clothes as in the picture, moving exactly as the person in the clip does. The scene, the lighting and the camera stay the same.",
+    req.direction,
+    clip.note,
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .slice(0, 1500);
+}
+
+/**
+ * A Director shot on Vueio Engine: it follows the first motion clip, with up to ENGINE_DIRECTOR_PICTURES reference
+ * pictures (whoever performs the clip first, then the other characters, then the settings) and plain words (the
+ * engine reads no [Image1] citations).
+ */
+export function engineDirectorBrief(req: MotionRequest): { pictures: string[]; prompt: string } {
+  const first = req.clips[0];
+  const lead = first && req.characters[first.character] ? first.character : 0;
+  const order = [lead, ...req.characters.map((_, i) => i).filter((i) => i !== lead)].filter((i) => req.characters[i]);
+  const cast = order.slice(0, ENGINE_DIRECTOR_PICTURES);
+  const places = req.places.slice(0, Math.max(0, ENGINE_DIRECTOR_PICTURES - cast.length));
+  const names = cast.map((i) => characterName(req, i));
+  const lines = [
+    req.direction,
+    names.length ? `${and(names)} ${names.length > 1 ? "look" : "looks"} exactly as in the reference pictures: the same face, hair, body and clothes.` : "",
+    places.length ? `The scene takes place in the setting from the reference picture${places.length > 1 ? "s" : ""}.` : "",
+    names.length ? `${names[0]} performs the movement from the clip${first?.note ? ` (${first.note})` : ""}.` : "",
+    "One continuous cinematic shot.",
+  ];
+  return { pictures: [...cast.map((i) => req.characters[i].mediaId), ...places], prompt: lines.filter(Boolean).join(" ").slice(0, 1500) };
 }
 
 // ---------- What each cloud engine is sent (pure, so tests pin it to the published schemas) ----------

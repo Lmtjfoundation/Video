@@ -13,7 +13,7 @@ export const maxDuration = 120;
 export const GET = authed(async (_req, user) => {
   const avail = await motionAvailability();
   let setup: string | undefined;
-  if (user.role === "admin" && !(avail.cloud && avail.engine)) {
+  if (user.role === "admin" && !(avail.cloud && avail.engine && avail.engineSwap)) {
     const i = await getIntegrations();
     const notes: string[] = [];
     if (!avail.cloud) {
@@ -23,12 +23,15 @@ export const GET = authed(async (_req, user) => {
       // Azure-only mode is on when the Admin switch is on OR the server sets AZURE_ONLY; the switch can't undo the second.
       const fromServer = ["1", "true", "on"].includes((process.env.AZURE_ONLY ?? "").trim().toLowerCase());
       if (fromServer)
-        notes.push(`Motion Pro, Animate, Swap and Director run on Replicate, which Azure-only mode keeps off. It is set by AZURE_ONLY=1 in the server's settings, so the "Azure only" switch can't turn it off by itself: remove that setting and restart the app, then turn off the switch in Admin → App settings → Integrations if it still shows on.${appWide}${tokenNote}`);
+        notes.push(`Motion Pro, Animate and the cloud Swap and Director run on Replicate, which Azure-only mode keeps off. It is set by AZURE_ONLY=1 in the server's settings, so the "Azure only" switch can't turn it off by itself: remove that setting and restart the app, then turn off the switch in Admin → App settings → Integrations if it still shows on.${appWide}${tokenNote}`);
       else if (await azureOnly(i))
-        notes.push(`Motion Pro, Animate, Swap and Director run on Replicate, which the "Azure only" switch keeps off. To use them, turn off "Azure only" in Admin → App settings → Integrations.${appWide}${tokenNote}`);
+        notes.push(`Motion Pro, Animate and the cloud Swap and Director run on Replicate, which the "Azure only" switch keeps off. To use them, turn off "Azure only" in Admin → App settings → Integrations.${appWide}${tokenNote}`);
       // Not Azure-only, so the only thing missing is the token (ready means a token is saved).
-      else notes.push("Motion Pro, Animate, Swap and Director run on Replicate: save a Replicate API token with billing set up in Admin → App settings → Integrations → Replicate.");
+      else notes.push("Motion Pro, Animate and the cloud Swap and Director run on Replicate: save a Replicate API token with billing set up in Admin → App settings → Integrations → Replicate.");
+      if (avail.engine) notes.push(avail.engineSwap ? "Until then, motion transfer, Character swap and Director all film on Vueio Engine (up to 5 s a shot)." : "Until then, motion transfer films on Vueio Engine (up to 5 s a shot).");
     }
+    if (avail.engine && !avail.engineSwap)
+      notes.push("Character swap and Director on Vueio Engine need the GPU engine updated to this version: run engine/azure/install.sh again on the GPU machine (it fetches the engine and restarts it).");
     if (!avail.engine) notes.push("Vueio Engine needs the GPU engine connected in Admin → App settings → Integrations → Vueio Video Engine. It also works with \"Azure only\" on.");
     setup = notes.join(" ") || undefined;
   }

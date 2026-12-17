@@ -29,8 +29,12 @@ export async function engines(): Promise<Engine[]> {
   return (await Promise.all([videoEngine(), gpuEngine()])).filter((e): e is Engine => !!e);
 }
 
-/** What an engine can do (its /v1/info "capabilities"). An engine from before capabilities existed can do everything. */
-export type EngineCapability = "pictures" | "edit-pictures" | "clips" | "video-edits" | "writing" | "upscale" | "remove-bg" | "music" | "sfx" | "speech" | "voice-change" | "isolate" | "lipsync" | "voice-design";
+/**
+ * What an engine can do (its /v1/info "capabilities"). An engine from before capabilities existed can do everything
+ * it could then (FULL_ENGINE). "video-swap": the video edits' swap task and extra reference pictures (Motion Studio's
+ * Character swap and Director shots on Vueio Engine), added later, so an engine that doesn't list it can't.
+ */
+export type EngineCapability = "pictures" | "edit-pictures" | "clips" | "video-edits" | "video-swap" | "writing" | "upscale" | "remove-bg" | "music" | "sfx" | "speech" | "voice-change" | "isolate" | "lipsync" | "voice-design";
 export const FULL_ENGINE: EngineCapability[] = ["pictures", "edit-pictures", "clips", "video-edits", "writing", "upscale", "remove-bg", "music", "sfx", "speech", "voice-change", "isolate", "lipsync", "voice-design"];
 const capsRow = (e: Engine) => (e.kind === "main" ? "engine-capabilities" : `engine-capabilities-${e.kind}`);
 /** `caps` null: the engine hasn't said yet. `ttl`: how long the answer is trusted. */
@@ -378,10 +382,17 @@ export async function ownImageTool(o: { op: "upscale" | "remove-bg"; image: Buff
   return (await sideJob(o.op, "/v1/images", { op: o.op, images: [`data:${o.mime};base64,${b64(o.image)}`], scale: o.scale ?? 4, aspect: "1:1" }, what, 15 * 60_000)).file;
 }
 
-export type VideoEditTask = "restyle" | "relight" | "motion" | "background" | "inpaint";
-/** A video edit on the engine (Wan 2.1 VACE): up to about 5 seconds of `video` changed as `task` says. MP4. */
-export async function ownVideoEdit(o: { task: VideoEditTask; video: Buffer; prompt: string; image?: { bytes: Buffer; mime: string }; box?: [number, number, number, number]; aspect: string; seconds?: number }): Promise<Buffer> {
-  const body = { task: o.task, video: b64(o.video), prompt: o.prompt.slice(0, 4000), image: o.image ? `data:${o.image.mime};base64,${b64(o.image.bytes)}` : undefined, box: o.box, aspect: o.aspect, seconds: Math.min(5, o.seconds ?? 5) };
+/** swap: the person in the clip becomes the picture's character; the scene, camera and motion stay (Motion Studio). */
+export type VideoEditTask = "restyle" | "relight" | "motion" | "background" | "inpaint" | "swap";
+type Picture = { bytes: Buffer; mime: string };
+const dataUrl = (p: Picture) => `data:${p.mime};base64,${b64(p.bytes)}`;
+/**
+ * A video edit on the engine (Wan 2.1 VACE): up to about 5 seconds of `video` changed as `task` says. MP4.
+ * `images`: up to 3 more references after `image` (other characters, a setting).
+ */
+export async function ownVideoEdit(o: { task: VideoEditTask; video: Buffer; prompt: string; image?: Picture; images?: Picture[]; box?: [number, number, number, number]; aspect: string; seconds?: number }): Promise<Buffer> {
+  const images = (o.images ?? []).slice(0, 3).map(dataUrl);
+  const body = { task: o.task, video: b64(o.video), prompt: o.prompt.slice(0, 4000), image: o.image ? dataUrl(o.image) : undefined, images: images.length ? images : undefined, box: o.box, aspect: o.aspect, seconds: Math.min(5, o.seconds ?? 5) };
   return (await sideJob("video-edits", "/v1/video-edits", body, "edit this clip", 45 * 60_000)).file;
 }
 

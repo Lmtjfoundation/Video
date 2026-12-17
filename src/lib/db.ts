@@ -39,6 +39,19 @@ interface Backend {
 
 const pk = (owner: string, id: string) => `${owner}::${id}`;
 
+/**
+ * Save times in milliseconds that only ever go up, one per row. Lists come back most recently saved first, and code
+ * relies on that (the content inbox saves a series from its last episode to its first so Episode 1 lists on top).
+ * Date.now() alone gives two saves in the same millisecond, or the rows of one save, the same time, and those then
+ * come back in any order. Returns the first row's time; row i of the save gets it plus i.
+ */
+const clock = ((globalThis as unknown as { __ghostPostClock?: { last: number } }).__ghostPostClock ??= { last: 0 });
+function saveTimes(rows: number): number {
+  const first = Math.max(Date.now(), clock.last + 1);
+  clock.last = first + Math.max(0, rows - 1);
+  return first;
+}
+
 /* ───────────────────────── Supabase backend ───────────────────────── */
 
 class SupabaseBackend implements Backend {
@@ -60,8 +73,8 @@ class SupabaseBackend implements Backend {
 
   async upsertMany<T extends Row>(table: Table, owner: string, rows: T[]) {
     if (!rows.length) return;
-    const now = new Date().toISOString();
-    const { error } = await this.sb.from(table).upsert(rows.map((r) => ({ id: pk(owner, r.id), owner, data: r, updated_at: now })));
+    const ts = saveTimes(rows.length);
+    const { error } = await this.sb.from(table).upsert(rows.map((r, i) => ({ id: pk(owner, r.id), owner, data: r, updated_at: new Date(ts + i).toISOString() })));
     if (error) throw new Error(`Supabase ${table}: ${error.message}`);
   }
 
@@ -141,7 +154,7 @@ class LocalBackend implements Backend {
   async upsertMany<T extends Row>(table: Table, owner: string, rows: T[]) {
     const data = await this.load();
     const t = (data[table] ??= {});
-    const ts = Date.now();
+    const ts = saveTimes(rows.length);
     rows.forEach((r, i) => (t[pk(owner, r.id)] = { owner, row: structuredClone(r), ts: ts + i }));
     this.prune(t, table, owner);
     await this.persist();

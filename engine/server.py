@@ -29,9 +29,11 @@ API (every call except /health needs `Authorization: Bearer <ENGINE_TOKEN>`):
                                with "op": "upscale" (Real-ESRGAN x4, BSD-3) or "remove-bg" (BiRefNet, MIT) and one picture,
                                a picture tool instead: up to 4096 px on the long side, or a transparent PNG
   POST /v1/video-edits         -> {"id": ...}  change a clip with Wan 2.1 VACE (Apache 2.0): {"task", "video", "prompt",
-                               "image"?, "box"?} where task is restyle | relight (new look, same motion), motion (the
-                               picture's subject performs the clip's motion), background (new background, same subject)
-                               or inpaint (regenerate the box [x, y, w, h] as fractions of the frame)
+                               "image"?, "images"?, "box"?} where task is restyle | relight (new look, same motion), motion
+                               (the picture's subject performs the clip's motion), background (new background, same
+                               subject), inpaint (regenerate the box [x, y, w, h] as fractions of the frame) or swap (the
+                               person in the clip becomes the picture's subject; scene, camera and motion stay). "images":
+                               up to 3 more reference pictures (more characters, a setting) after "image"
   GET  /v1/video-edits/{id}    and /v1/video-edits/{id}/file, as for videos
   POST /v1/chat                -> {"text": ...}                     write: {"system", "user", "max_tokens", "temperature"}
   /v1/audio...                 music and sound effects: forwarded to the audio engine (audio_server.py, AUDIO_URL)
@@ -92,7 +94,7 @@ if PROFILE not in ("full", "tools", "pictures"):
 CAPABILITIES = {
     "tools": ["upscale", "remove-bg", "isolate"],
     "pictures": ["pictures", "upscale", "remove-bg"],
-}.get(PROFILE, ["pictures", "edit-pictures", "clips", "video-edits", "writing", "upscale", "remove-bg", "music", "sfx", "speech", "voice-change", "isolate", "lipsync", "voice-design"])
+}.get(PROFILE, ["pictures", "edit-pictures", "clips", "video-edits", "video-swap", "writing", "upscale", "remove-bg", "music", "sfx", "speech", "voice-change", "isolate", "lipsync", "voice-design"])
 NO_GPU = (
     "This engine runs without a GPU (ENGINE_PROFILE=pictures): it makes pictures from a description, and upscales and cuts out pictures."
     if PROFILE == "pictures"
@@ -119,6 +121,7 @@ UPSCALER = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.1.0/Real
 CUTOUT_MODEL, CUTOUT_MODEL_CPU = "birefnet-general", "isnet-general-use"
 VACE_SIZES = {"16:9": (832, 480), "9:16": (480, 832), "1:1": (624, 624)}
 VACE_FPS, VACE_FRAMES = 16, 81
+SWAP_GROW = 7  # swap: pixels the person's mask grows by on every side, so a broader character still fits
 # Wan's own default negative prompt (it was trained with it): garish colours, overexposure, static frames, blur,
 # subtitles, low quality, JPEG artefacts, ugly or deformed faces and hands, extra fingers, fused fingers, still
 # images, cluttered backgrounds, three legs, crowds, walking backwards.
@@ -254,12 +257,15 @@ class ImageRequest(BaseModel):
 
 
 class EditRequest(BaseModel):
-    task: str = Field(pattern="^(restyle|relight|motion|background|inpaint)$")
+    task: str = Field(pattern="^(restyle|relight|motion|background|inpaint|swap)$")
     video: str
     prompt: str = Field(min_length=1, max_length=4000)
     negative_prompt: str | None = Field(default=None, max_length=2000)
-    # motion: the person or thing that performs the clip's motion; others: an optional reference for the new content.
+    # motion: the person or thing that performs the clip's motion; swap: who the person in the clip becomes;
+    # others: an optional reference for the new content.
     image: str | None = None
+    # More references after `image` (other characters, a setting), in the order the prompt mentions them.
+    images: list[str] | None = Field(default=None, max_length=3)
     # inpaint: the region to regenerate, as fractions of the frame [x, y, width, height].
     box: list[float] | None = Field(default=None, min_length=4, max_length=4)
     aspect: str = "16:9"
@@ -670,10 +676,24 @@ class Engine:
         # Resample to the model's 16 fps and fit the frame size (cropping the edges, not stretching).
         frames = [ImageOps.fit(raw[min(len(raw) - 1, int(i * fps / VACE_FPS))], (width, height), Image.LANCZOS) for i in range(n)]
         white = Image.new("L", (width, height), 255)
-        refs = [ImageOps.fit(read_picture(r.image), (width, height), Image.LANCZOS)] if r.image else None
+        # A character (motion, swap) is kept whole on white, the way the VACE pipeline pads its references: cropping a
+        # full-length picture to a wide frame would cut off the head and feet. Other references fill the frame.
+        whole = r.task in ("motion", "swap")
+        refs = [
+            ImageOps.pad(read_picture(p), (width, height), Image.LANCZOS, color=(255, 255, 255)) if whole else ImageOps.fit(read_picture(p), (width, height), Image.LANCZOS)
+            for p in ([r.image] if r.image else []) + (r.images or [])
+        ] or None
         if r.task in ("restyle", "relight", "motion"):
             control = self.depth_frames(frames)
             masks = [white] * n
+        elif r.task == "swap":
+            # The person is redrawn as the reference, following their own depth (so the moves, the pose and where they
+            # stand stay the same); everything around them is kept as filmed. The mask is grown a little so a
+            # character of a different build has room.
+            subject = [grow_mask(m, SWAP_GROW) for m in self.subject_masks(frames)]
+            depth = self.depth_frames(frames)
+            masks = subject
+            control = [Image.composite(d, f, m) for f, d, m in zip(frames, depth, subject)]
         elif r.task == "background":
             subject = self.subject_masks(frames)  # white = the person or thing to keep
             masks = [ImageOps.invert(m) for m in subject]
@@ -756,6 +776,18 @@ class Engine:
                 job = self.jobs.pop(jid)
                 if job.file and os.path.exists(job.file):
                     os.remove(job.file)
+
+
+def grow_mask(mask: Image.Image, px: int) -> Image.Image:
+    """White where `mask` is at least half white, grown by `px` pixels on every side: a square dilation in two 1-D passes
+    (the same result as ImageFilter.MaxFilter(2 * px + 1) after a threshold, about 16 times faster on a full frame)."""
+    import numpy as np
+
+    a = np.pad(np.asarray(mask.convert("L")) >= 128, px)
+    k = 2 * px + 1
+    a = np.lib.stride_tricks.sliding_window_view(a, k, axis=1).any(axis=-1)
+    a = np.lib.stride_tricks.sliding_window_view(a, k, axis=0).any(axis=-1)
+    return Image.fromarray(a.astype(np.uint8) * 255)
 
 
 def first_frame(b64: str, width: int, height: int) -> Image.Image:
@@ -953,8 +985,10 @@ def create_edit(req: EditRequest) -> dict:
         raise HTTPException(503, f"The model couldn't load: {engine.load_error}")
     if req.task == "motion" and not req.image:
         raise HTTPException(400, "Motion control needs a picture of who (or what) performs the motion.")
-    if req.image:
-        read_picture(req.image)
+    if req.task == "swap" and not req.image:
+        raise HTTPException(400, "A swap needs a picture of who the person in the clip becomes.")
+    for p in ([req.image] if req.image else []) + (req.images or []):
+        read_picture(p)
     if len(req.video) < 100:
         raise HTTPException(400, "The clip is empty.")
     job = engine.submit(req)

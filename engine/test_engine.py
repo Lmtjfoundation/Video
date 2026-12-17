@@ -165,9 +165,22 @@ def clip(path) -> str:
 def test_video_edits(tmp_path):
     video = clip(tmp_path / "in.mp4")
     with TestClient(server.app) as client:
+        # "video-swap": the swap task and extra reference pictures (Motion Studio checks for it before using them).
+        assert "video-swap" in client.get("/v1/info", headers=AUTH).json()["capabilities"]
         assert client.post("/v1/video-edits", headers=AUTH, json={"task": "motion", "video": video, "prompt": "dance"}).status_code == 400
         assert client.post("/v1/video-edits", headers=AUTH, json={"task": "explode", "video": video, "prompt": "x"}).status_code == 422
-        for task, extra in [("restyle", {}), ("motion", {"image": picture()}), ("background", {}), ("inpaint", {"box": [0.1, 0.1, 0.3, 0.3]})]:
+        assert client.post("/v1/video-edits", headers=AUTH, json={"task": "swap", "video": video, "prompt": "x"}).status_code == 400
+        assert client.post("/v1/video-edits", headers=AUTH, json={"task": "motion", "video": video, "prompt": "x", "image": picture(), "images": [picture()] * 4}).status_code == 422
+        assert client.post("/v1/video-edits", headers=AUTH, json={"task": "motion", "video": video, "prompt": "x", "image": picture(), "images": ["data:image/png;base64,bm90"]}).status_code == 400
+        edits = [
+            ("restyle", {}),
+            ("motion", {"image": picture()}),
+            ("motion", {"image": picture(), "images": [picture(), picture()]}),  # a Director shot: the cast and a setting
+            ("swap", {"image": picture()}),
+            ("background", {}),
+            ("inpaint", {"box": [0.1, 0.1, 0.3, 0.3]}),
+        ]
+        for k, (task, extra) in enumerate(edits):
             job = client.post("/v1/video-edits", headers=AUTH, json={"task": task, "video": video, "prompt": "A watercolor painting", **extra}).json()
             s = None
             for _ in range(300):
@@ -176,10 +189,25 @@ def test_video_edits(tmp_path):
                     break
                 time.sleep(0.1)
             assert s["status"] == "succeeded", (task, s)
-            out = tmp_path / f"{task}.mp4"
+            out = tmp_path / f"{k}-{task}.mp4"
             out.write_bytes(client.get(f"/v1/video-edits/{job['id']}/file", headers=AUTH).content)
             frames = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries", "stream=nb_read_frames", "-of", "csv=p=0", str(out)], capture_output=True, text=True).stdout.strip()
             assert frames == "9", (task, frames)
+
+
+def test_grow_mask():
+    """The swap mask grows by the same square as MaxFilter, from any grey mask, and keeps the frame size."""
+    from PIL import ImageFilter
+
+    m = Image.new("L", (64, 40), 0)
+    m.paste(200, (20, 10, 30, 40))
+    m.putpixel((2, 2), 100)  # under half white: not part of the person
+    m.putpixel((60, 5), 130)
+    got = server.grow_mask(m, 3)
+    want = m.point(lambda v: 255 if v >= 128 else 0).filter(ImageFilter.MaxFilter(7))
+    assert got.size == (64, 40) and got.mode == "L"
+    assert got.tobytes() == want.tobytes()
+    assert got.getpixel((2, 2)) == 0 and got.getpixel((63, 8)) == 255 and got.getpixel((17, 7)) == 255 and got.getpixel((16, 7)) == 0
 
 
 def test_pictures_profile_on_cpu(monkeypatch):

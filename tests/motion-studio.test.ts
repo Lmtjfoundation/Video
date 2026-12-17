@@ -2,21 +2,24 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   animateInput,
   cleanMotionRequest,
   clipBounds,
   creditsFor,
   directorBrief,
+  ENGINE_DIRECTOR_PICTURES,
   ENGINE_LABEL,
   ENGINE_SECONDS,
+  engineDirectorBrief,
   engineOf,
   MOTION_LIMITS,
   MOTION_RATES,
   motionTitle,
   planMotion,
   proInput,
+  swapPrompt,
   transferPrompt,
   type MotionRequest,
 } from "@/lib/motion-plan";
@@ -29,9 +32,12 @@ for (const k of ["SUPABASE_URL", "DATABASE_URL", "GEMINI_API_KEY", "ANTHROPIC_AP
 
 /** Same list as tests/own-brand.test.ts: customer-facing words never name an AI vendor. */
 const VENDORS = /\b(Gemini|Google|Veo|ElevenLabs|Seedance|ByteDance|Replicate|OpenArt|Mootion|Artlist|Kokoro|Claude|Anthropic|Flux|Qwen|Wan 2|Chatterbox|ACE-Step|MuseTalk)\b/;
-const CLOUD = { engine: false, cloud: true };
-const GPU = { engine: true, cloud: false };
-const BOTH = { engine: true, cloud: true };
+const CLOUD = { engine: false, engineSwap: false, cloud: true };
+const GPU = { engine: true, engineSwap: true, cloud: false };
+const BOTH = { engine: true, engineSwap: true, cloud: true };
+const NONE = { engine: false, engineSwap: false, cloud: false };
+/** A GPU engine from before Character swap and Director shots: motion transfer only. */
+const OLD_GPU = { engine: true, engineSwap: false, cloud: false };
 
 /** A request with `n` clips of `len` seconds, all performed by the one character. */
 const transfer = (o: Partial<Record<string, unknown>> = {}, n = 1, len = 4): MotionRequest =>
@@ -47,8 +53,14 @@ describe("Motion Studio plan", () => {
     expect(engineOf({ workflow: "transfer", engine: "auto" }, BOTH)).toBe("pro");
     expect(engineOf({ workflow: "transfer", engine: "auto" }, GPU)).toBe("engine");
     expect(engineOf({ workflow: "transfer", engine: "animate" }, GPU)).toBe("animate");
-    expect(engineOf({ workflow: "swap", engine: "engine" }, BOTH)).toBe("swap");
+    // Character swap and Director: the cloud when it's on, Vueio Engine when it's off or when the person picks it.
+    expect(engineOf({ workflow: "swap", engine: "auto" }, BOTH)).toBe("swap");
+    expect(engineOf({ workflow: "swap", engine: "pro" }, BOTH)).toBe("swap"); // a motion-transfer pick doesn't carry over
+    expect(engineOf({ workflow: "swap", engine: "engine" }, BOTH)).toBe("engine");
+    expect(engineOf({ workflow: "swap", engine: "auto" }, GPU)).toBe("engine");
     expect(engineOf({ workflow: "director", engine: "auto" }, BOTH)).toBe("director");
+    expect(engineOf({ workflow: "director", engine: "engine" }, BOTH)).toBe("engine");
+    expect(engineOf({ workflow: "director", engine: "animate" }, GPU)).toBe("engine");
   });
 
   it("prices every started second of footage at the engine's rate", () => {
@@ -90,7 +102,13 @@ describe("Motion Studio plan", () => {
   });
 
   it("says what's missing in plain words", () => {
-    expect(planMotion(transfer({ workflow: "swap" }), GPU).problems[0]).toBe("Vueio Swap isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.");
+    expect(planMotion(transfer({ workflow: "swap", engine: "engine" }), CLOUD).problems[0]).toBe("Vueio Engine isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.");
+    expect(planMotion(transfer({ workflow: "director" }), NONE).problems[0]).toMatch(/^Vueio Engine isn't switched on yet/);
+    // An engine that isn't updated for them yet: motion transfer still films; Swap and Director say what's missing.
+    expect(planMotion(transfer({}), OLD_GPU)).toMatchObject({ engine: "engine", problems: [] });
+    expect(planMotion(transfer({ workflow: "swap" }), OLD_GPU).problems).toEqual(["Vueio Engine isn't switched on for Character swap yet. The admin turns it on by updating Vueio's engine."]);
+    expect(planMotion(transfer({ workflow: "director" }), OLD_GPU).problems).toEqual(["Vueio Engine isn't switched on for Director shots yet. The admin turns it on by updating Vueio's engine."]);
+    expect(planMotion(transfer({ workflow: "swap" }), { ...OLD_GPU, cloud: true })).toMatchObject({ engine: "swap", problems: [] }); // Auto uses the cloud
     expect(planMotion(transfer({ engine: "engine" }), CLOUD).problems[0]).toMatch(/^Vueio Engine isn't switched on yet/);
     expect(planMotion(transfer({ characters: [] }), BOTH).problems).toContain("Add a picture of who performs the motion.");
     expect(planMotion(transfer({ clips: [] }), BOTH).problems).toContain("Add at least one motion clip.");
@@ -106,6 +124,72 @@ describe("Motion Studio plan", () => {
     // Out-of-range lengths are pulled into 4–30 s when cleaned.
     expect(transfer({ workflow: "director", seconds: 90 }).seconds).toBe(MOTION_LIMITS.directorSeconds.max);
     expect(transfer({ workflow: "director", seconds: 1 }).seconds).toBe(MOTION_LIMITS.directorSeconds.min);
+  });
+
+  it("plans Character swap and the Director on Vueio Engine, saying what it leaves out", () => {
+    const swap = planMotion(transfer({ workflow: "swap" }, 2, 4.2), GPU);
+    expect(swap).toMatchObject({ engine: "engine", problems: [], notes: [] });
+    expect(swap.shots.map((s) => s.credits)).toEqual([5 * CREDIT_COST.editSecond, 5 * CREDIT_COST.editSecond]);
+    expect(planMotion(transfer({ workflow: "swap" }, 1, 8), GPU).problems).toEqual(["Clip 1 is 8 s; Vueio Engine films up to 5 s a clip. Trim it."]);
+    // The Director on Vueio Engine films as long as the first clip (up to 5 s), whatever shot length was set for the cloud.
+    const d = planMotion(transfer({ workflow: "director", seconds: 20 }, 1, 4.5), GPU);
+    expect(d).toMatchObject({ engine: "engine", shots: [], seconds: 4.5, credits: 5 * CREDIT_COST.editSecond, problems: [], notes: [] });
+    expect(planMotion(transfer({ workflow: "director" }, 1, 7), GPU).problems).toEqual(["Clip 1 is 7 s; Vueio Engine films up to 5 s a clip. Trim it."]);
+    expect(planMotion(transfer({ workflow: "director", clips: [] }), GPU)).toMatchObject({ seconds: 0, credits: 0, problems: ["Add at least one motion clip."] });
+    const full = planMotion(
+      transfer({
+        workflow: "director",
+        engine: "engine",
+        characters: [{ mediaId: "med_a", name: "Mia" }, { mediaId: "med_b", name: "Theo" }, { mediaId: "med_c" }],
+        places: ["med_p"],
+        styles: ["med_s"],
+        cameraClip: { mediaId: "med_cam", start: 0, length: 5 },
+        nativeSound: true,
+        soundtrack: "med_song",
+        clips: [{ mediaId: "med_v0", length: 4, character: 1 }, { mediaId: "med_v1", length: 40, character: 0 }],
+      }),
+      BOTH,
+    );
+    expect(full.engine).toBe("engine");
+    expect(full.problems).toEqual([]); // only the first clip is filmed, so the second one's length doesn't matter
+    expect(full.credits).toBe(4 * CREDIT_COST.editSecond);
+    expect(full.notes).toEqual([
+      "Vueio Engine follows the first motion clip only; the cloud Director uses all of them.",
+      "Vueio Engine keeps the motion clip's own camera; camera moves and camera clips need the cloud Director.",
+      "Vueio Engine leaves out the look pictures; describe the look in the direction instead.",
+      `Vueio Engine follows ${ENGINE_DIRECTOR_PICTURES} pictures: the performer first, then the other characters, then the settings.`,
+      "Vueio Engine doesn't make sound of its own; your soundtrack plays under the shot.",
+    ]);
+    expect(planMotion(transfer({ workflow: "director", nativeSound: true, keepSound: false }), GPU).notes).toEqual(["Vueio Engine doesn't make sound of its own; the shot is silent."]);
+    // Who still needs a performer: every clip, filmed or not.
+    expect(planMotion(transfer({ workflow: "director", clips: [{ mediaId: "med_a", length: 4, character: 0 }, { mediaId: "med_b", length: 4, character: 5 }] }), GPU).problems).toEqual(["Clip 2: choose who performs it."]);
+  });
+
+  it("words Character swap and the Director for Vueio Engine", () => {
+    const req = transfer({ workflow: "swap", direction: "Warm evening light.", clips: [{ mediaId: "med_a", length: 4, character: 0, note: "keeps the hat on" }] });
+    const swap = swapPrompt(req, req.clips[0]);
+    expect(swap.startsWith("The person in the clip becomes the character from the reference picture")).toBe(true);
+    expect(swap).toContain("The scene, the lighting and the camera stay the same. Warm evening light. keeps the hat on");
+    expect(swapPrompt({ ...req, direction: "x".repeat(4000) }, req.clips[0]).length).toBe(1500);
+    const d = cleanMotionRequest({
+      workflow: "director",
+      characters: [{ mediaId: "med_mia", name: "Mia" }, { mediaId: "med_theo", name: "Theo" }, { mediaId: "med_ava", name: "Ava" }, { mediaId: "med_kai", name: "Kai" }],
+      clips: [{ mediaId: "med_tango", length: 4, character: 1, note: "leads the turn" }],
+      places: ["med_street", "med_park"],
+      styles: ["med_neon"],
+      direction: "A slow tango in the rain.",
+    });
+    const b = engineDirectorBrief(d);
+    expect(b.pictures).toEqual(["med_theo", "med_mia", "med_ava"]); // the performer first, at most three
+    expect(b.prompt).toBe(
+      "A slow tango in the rain. Theo, Mia and Ava look exactly as in the reference pictures: the same face, hair, body and clothes. Theo performs the movement from the clip (leads the turn). One continuous cinematic shot.",
+    );
+    expect(b.prompt).not.toMatch(/\[(Image|Video|Audio)\d\]/); // the engine reads no citations
+    const solo = engineDirectorBrief({ ...d, characters: d.characters.slice(0, 1), clips: [{ ...d.clips[0], character: 0, note: "" }], direction: "" });
+    expect(solo.pictures).toEqual(["med_mia", "med_street", "med_park"]); // settings fill the free pictures
+    expect(solo.prompt).toBe(
+      "Mia looks exactly as in the reference pictures: the same face, hair, body and clothes. The scene takes place in the setting from the reference pictures. Mia performs the movement from the clip. One continuous cinematic shot.",
+    );
   });
 
   it("cleans whatever the page sends", () => {
@@ -207,9 +291,12 @@ describe("Motion Studio plan", () => {
   it("never names an AI vendor to members", () => {
     expect(readFileSync("src/app/motion-studio/page.tsx", "utf8")).not.toMatch(VENDORS);
     for (const label of Object.values(ENGINE_LABEL)) expect(label).not.toMatch(VENDORS);
+    const ownDirector = planMotion(transfer({ workflow: "director", characters: [], styles: ["med_s"], nativeSound: true, cameraClip: { mediaId: "med_c", length: 1 } }, 9, 20), GPU);
     const problems = [
       ...planMotion(transfer({ workflow: "swap" }, 7, 40), GPU).problems,
-      ...planMotion(transfer({ workflow: "director", characters: [], cameraClip: { mediaId: "med_c", length: 1 } }, 9, 20), GPU).problems,
+      ...ownDirector.problems,
+      ...ownDirector.notes,
+      ...planMotion(transfer({ workflow: "swap" }, 7, 40), NONE).problems,
       ...planMotion(transfer({ engine: "engine" }, 1, 9), CLOUD).problems,
     ];
     expect(problems.length).toBeGreaterThan(4);
@@ -220,6 +307,31 @@ describe("Motion Studio plan", () => {
     const facing = server.filter((l) => /MediaGenError\(|say\(|^const (NOT_ON|BLOCKED) =|message = /.test(l) && !/console\./.test(l));
     expect(facing.length).toBeGreaterThan(8);
     for (const l of facing) expect(l).not.toMatch(VENDORS);
+  });
+});
+
+describe("Motion Studio availability", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.VIDEO_ENGINE_GPU_URL;
+    delete process.env.VIDEO_ENGINE_GPU_TOKEN;
+  });
+
+  it("films Character swap and Director on Vueio Engine only when the engine says it can", async () => {
+    const { resetEngineCapabilities } = await import("@/lib/own-video");
+    const { motionAvailability } = await import("@/lib/motion-studio");
+    process.env.VIDEO_ENGINE_GPU_URL = "https://gpu.example";
+    process.env.VIDEO_ENGINE_GPU_TOKEN = "gpu-token-1234567890";
+    const cases: [string[], typeof NONE][] = [
+      [["pictures", "clips", "video-edits"], OLD_GPU], // an engine from before the swap task
+      [["pictures", "clips", "video-edits", "video-swap"], GPU],
+      [["pictures", "upscale", "remove-bg"], NONE], // a pictures-only engine edits no video
+    ];
+    for (const [capabilities, want] of cases) {
+      resetEngineCapabilities();
+      vi.stubGlobal("fetch", vi.fn(async (u: string) => (String(u).endsWith("/v1/info") ? Response.json({ profile: "full", capabilities }) : new Response("{}", { status: 404 }))));
+      expect(await motionAvailability()).toEqual(want);
+    }
   });
 });
 
@@ -417,6 +529,111 @@ describe.skipIf(!hasFfmpeg)("Motion Studio runs", () => {
       const f = fileOf(user, r.saved[0]);
       expect(probe(f, "stream=codec_type").split("\n")).toEqual(["video", "audio"]);
       expect(meanVolume(f)).toBeGreaterThan(-30);
+    });
+  });
+
+  it("films Character swap and a Director shot on Vueio Engine, with no cloud calls", { timeout: 240_000 }, async () => {
+    const m = media();
+    const { asUser } = await import("@/lib/db");
+    const { storeFile } = await import("@/lib/media");
+    const { runMotion } = await import("@/lib/motion-studio");
+    const noCloud = async (): Promise<never> => {
+      throw new Error("the cloud must not be called");
+    };
+    const user = "usr_motion4";
+    await asUser(user, async () => {
+      const mia = await storeFile(user, { name: "mia.png", type: "image/png", bytes: m.png });
+      const theo = await storeFile(user, { name: "theo.png", type: "image/png", bytes: m.png });
+      const street = await storeFile(user, { name: "street.png", type: "image/png", bytes: m.png });
+      const dance = await storeFile(user, { name: "dance.mp4", type: "video/mp4", bytes: m.dance });
+      const spin = await storeFile(user, { name: "spin.mp4", type: "video/mp4", bytes: m.spin });
+      const song = await storeFile(user, { name: "song.wav", type: "audio/wav", bytes: m.song });
+      type Sent = { task: string; seconds?: number; aspect: string; prompt: string; image?: string; images: string[] };
+      const sent = (o: { task: string; seconds?: number; aspect: string; prompt: string; image?: { mime: string }; images?: { mime: string }[] }): Sent => ({
+        task: o.task,
+        seconds: o.seconds,
+        aspect: o.aspect,
+        prompt: o.prompt,
+        image: o.image?.mime,
+        images: (o.images ?? []).map((x) => x.mime),
+      });
+
+      // Character swap with the cloud off: each clip's person becomes the chosen character, one engine job at a time.
+      const swapReq = cleanMotionRequest({
+        workflow: "swap",
+        characters: [{ mediaId: mia.id, name: "Mia" }, { mediaId: theo.id, name: "Theo" }],
+        clips: [{ mediaId: dance.id, start: 0, length: 3, character: 0, note: "keeps the hat on" }, { mediaId: spin.id, start: 1, length: 4, character: 1 }],
+        direction: "Warm evening light",
+      });
+      expect(planMotion(swapReq, GPU)).toMatchObject({ engine: "engine", credits: 7 * CREDIT_COST.editSecond, problems: [] });
+      const swaps: Sent[] = [];
+      const swapRefunds: number[] = [];
+      const r = await runMotion(user, swapReq, {
+        say: () => {},
+        refund: async (n) => void swapRefunds.push(n),
+        avail: GPU,
+        deps: {
+          edit: async (o) => {
+            swaps.push(sent(o));
+            return m.engine;
+          },
+          predict: noCloud,
+          director: noCloud,
+        },
+      });
+      expect(swaps.map((x) => [x.task, x.aspect, x.image, x.images.length])).toEqual([
+        ["swap", "16:9", "image/png", 0],
+        ["swap", "9:16", "image/png", 0],
+      ]);
+      expect(swaps[0].seconds).toBeCloseTo(3, 1);
+      expect(swaps[1].seconds).toBeCloseTo(4, 1);
+      expect(swaps[0].prompt.startsWith("The person in the clip becomes the character from the reference picture")).toBe(true);
+      expect(swaps[0].prompt).toContain("Warm evening light keeps the hat on");
+      expect(swapRefunds).toEqual([]);
+      expect(r.saved.map((x) => x.name)).toEqual(["motion-swap-1-dance.mp4", "motion-swap-2-spin.mp4", "motion-cut-warm-evening-light.mp4"]);
+      expect(meanVolume(fileOf(user, r.saved[0]))).toBeGreaterThan(-40); // the clip's own sound stays
+
+      // A Director shot on Vueio Engine, picked while the cloud is on: the first clip, Theo first, then Mia and the street.
+      const dirReq = cleanMotionRequest({
+        workflow: "director",
+        engine: "engine",
+        characters: [{ mediaId: mia.id, name: "Mia" }, { mediaId: theo.id, name: "Theo" }],
+        clips: [{ mediaId: spin.id, start: 0.5, length: 4.5, character: 1, note: "spins" }, { mediaId: dance.id, start: 0, length: 3, character: 0 }],
+        places: [street.id],
+        soundtrack: song.id,
+        seconds: 12,
+        direction: "Theo dances in the rain",
+      });
+      const plan = planMotion(dirReq, BOTH);
+      expect(plan).toMatchObject({ engine: "engine", seconds: 4.5, credits: 5 * CREDIT_COST.editSecond, problems: [] });
+      const shots: Sent[] = [];
+      const refunds: number[] = [];
+      const d = await runMotion(user, dirReq, {
+        say: () => {},
+        refund: async (n) => void refunds.push(n),
+        avail: BOTH,
+        deps: {
+          // The engine sends back 2 s, shorter than the 4.5 s asked for: the difference comes back.
+          edit: async (o) => {
+            shots.push(sent(o));
+            return m.cloud;
+          },
+          predict: noCloud,
+          director: noCloud,
+        },
+      });
+      expect(shots).toHaveLength(1);
+      expect(shots[0]).toMatchObject({ task: "motion", aspect: "9:16", image: "image/jpeg", images: ["image/jpeg", "image/jpeg"] });
+      expect(shots[0].seconds).toBeCloseTo(4.5, 1);
+      expect(shots[0].prompt).toBe(
+        "Theo dances in the rain Theo and Mia look exactly as in the reference pictures: the same face, hair, body and clothes. The scene takes place in the setting from the reference picture. Theo performs the movement from the clip (spins). One continuous cinematic shot.",
+      );
+      expect(refunds).toEqual([plan.credits - 2 * CREDIT_COST.editSecond]);
+      expect(d.saved.map((x) => x.name)).toEqual(["motion-director-theo-dances-in-the-rain.mp4"]);
+      const f = fileOf(user, d.saved[0]);
+      expect(Number(probe(f, "format=duration"))).toBeCloseTo(2, 0);
+      expect(probe(f, "stream=codec_type").split("\n")).toEqual(["video", "audio"]);
+      expect(meanVolume(f)).toBeGreaterThan(-30); // the soundtrack under the shot
     });
   });
 });

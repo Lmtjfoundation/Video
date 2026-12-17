@@ -17,9 +17,11 @@ import {
   creditsFor,
   directorBrief,
   ENGINE_LABEL,
+  engineDirectorBrief,
   motionSlug,
   planMotion,
   proInput,
+  swapPrompt,
   transferPrompt,
   type MotionAvailability,
   type MotionEngineId,
@@ -33,10 +35,12 @@ import {
  * Motion Studio on the server: trims each reference clip, films every shot on the chosen engine, frames and levels
  * the results, cuts them together in slot order and saves everything to the Media Library. The plan, prices and
  * prompts live in motion-plan.ts. Engines:
- * - Vueio Engine: the owner's GPU (Wan 2.1 VACE motion control through ownVideoEdit), up to 5 seconds a clip.
+ * - Vueio Engine: the owner's GPU (Wan 2.1 VACE through ownVideoEdit), up to 5 seconds a shot, for all three
+ *   workflows: motion transfer, character swap (the engine's swap task) and Director shots (the first motion clip
+ *   with up to three reference pictures).
  * - Motion Pro: Kling 3.0 Motion Control on Replicate. Animate and Swap: Wan 2.2 Animate on Replicate.
  * - Director: Seedance 2.5 on Replicate with its full reference set (seedanceFilm).
- * Replicate is never called in Azure-only mode (replicateKey() is empty there), so only Vueio Engine runs then.
+ * Replicate is never called in Azure-only mode (replicateKey() is empty there), so every workflow runs on Vueio Engine then.
  * Messages that reach members name Vueio, never a model or a vendor.
  */
 
@@ -50,8 +54,8 @@ const NOT_ON = "Vueio's cloud motion engines aren't switched on yet. The admin t
 const BLOCKED = "The content filter declined this shot. Try a different picture or clip, or reword the direction.";
 
 export async function motionAvailability(): Promise<MotionAvailability> {
-  const [engine, cloud] = await Promise.all([ownEngineReady("video-edits").catch(() => false), replicateReady().catch(() => false)]);
-  return { engine, cloud };
+  const [engine, swap, cloud] = await Promise.all([ownEngineReady("video-edits").catch(() => false), ownEngineReady("video-swap").catch(() => false), replicateReady().catch(() => false)]);
+  return { engine, engineSwap: engine && swap, cloud };
 }
 
 // ---------- Files ----------
@@ -275,7 +279,7 @@ async function cloudUpload(bytes: Buffer, mime: string, name: string): Promise<s
 // ---------- The run ----------
 
 export type MotionDeps = {
-  /** Vueio's own engine: a motion transfer of up to 5 seconds. */
+  /** Vueio's own engine: a motion transfer, character swap or Director shot of up to 5 seconds. */
   edit: typeof ownVideoEdit;
   /** A cloud engine: the model, its input, how long to wait. Returns the MP4. */
   predict: (model: string, input: Record<string, unknown>, timeoutMs: number) => Promise<Buffer>;
@@ -311,7 +315,9 @@ async function transferShot(ctx: Ctx, k: number, shot: MotionShot): Promise<{ fi
   let audio: "own" | string | null;
   if (engine === "engine") {
     const aspect = req.frame === "auto" ? aspectOf(t.info.width, t.info.height) : req.frame;
-    await fs.writeFile(raw, await deps.edit({ task: "motion", video: await fs.readFile(t.file), prompt: transferPrompt(req, shot.clip, engine), image: { bytes: pic.bytes, mime: pic.mime }, aspect, seconds: t.seconds }));
+    const swap = req.workflow === "swap";
+    const prompt = swap ? swapPrompt(req, shot.clip) : transferPrompt(req, shot.clip, engine);
+    await fs.writeFile(raw, await deps.edit({ task: swap ? "swap" : "motion", video: await fs.readFile(t.file), prompt, image: { bytes: pic.bytes, mime: pic.mime }, aspect, seconds: t.seconds }));
     audio = req.keepSound && t.info.audio ? t.file : null;
   } else {
     if (engine !== "pro" && engine !== "animate" && engine !== "swap") throw new MediaGenError("Choose an engine for the motion transfer.");
@@ -376,6 +382,38 @@ async function directorShot(ctx: Ctx, say: (m: string) => void, soundtrack?: str
 }
 
 /**
+ * A Director shot on Vueio Engine: the first motion clip's movement, performed with up to three reference pictures
+ * (the performer first). The shot keeps the clip's sound, or the soundtrack plays under it.
+ */
+async function engineDirectorShot(ctx: Ctx, say: (m: string) => void, soundtrack?: string): Promise<{ file: string; seconds: number }> {
+  const { dir, req, deps } = ctx;
+  const brief = engineDirectorBrief(req);
+  say("Preparing the references…");
+  const [lead, ...more] = await Promise.all(
+    brief.pictures.map(async (id) => ({ bytes: await prepPicture(await readFile(await mediaOf(id, ["image"], "each reference picture")), "auto", 2048), mime: "image/jpeg" })),
+  );
+  if (!lead) throw new MediaGenError("Add a picture of who performs the motion.");
+  const t = await trimClip(dir, req.clips[0], "clip0", clipBounds("engine", req.orientation));
+  const aspect = req.frame === "auto" ? aspectOf(t.info.width, t.info.height) : req.frame;
+  say(`Filming the shot with ${ENGINE_LABEL.engine}…`);
+  const raw = path.join(dir, "director-raw.mp4");
+  try {
+    await fs.writeFile(raw, await deps.edit({ task: "motion", video: await fs.readFile(t.file), prompt: brief.prompt, image: lead, images: more, aspect, seconds: t.seconds }));
+  } catch (e) {
+    console.warn(`[motion] engine director failed: ${(e as Error).message.slice(0, 300)}`);
+    throw new MediaGenError(e instanceof MediaGenError ? e.message : `${ENGINE_LABEL.engine} couldn't film this shot. Please try again.`, e instanceof MediaGenError ? e.kind : undefined);
+  }
+  const shot = path.join(dir, "director.mp4");
+  const done = await finishShot(raw, shot, { frame: req.frame, audio: !soundtrack && req.keepSound && t.info.audio ? t.file : null });
+  const seconds = Math.min(t.seconds, done.duration || t.seconds);
+  if (!soundtrack) return { file: shot, seconds };
+  say("Laying the soundtrack under the shot…");
+  const scored = path.join(dir, "director-scored.mp4");
+  await cutTogether([shot], scored, { frame: req.frame, soundtrack, keepSound: false });
+  return { file: scored, seconds };
+}
+
+/**
  * Films a Motion Studio request and saves the results to the person's Media Library. The credits were taken when it
  * started: a clip that can't be filmed (or comes out shorter than asked) gives its credits back through `refund`;
  * when nothing could be filmed it throws, and the caller returns what's left.
@@ -394,6 +432,13 @@ export async function runMotion(
   return tmp(async (dir) => {
     const ctx: Ctx = { dir, req, engine: plan.engine, pictures: [], deps };
     const soundtrack = req.soundtrack ? await soundtrackFile(dir, req.soundtrack) : undefined;
+    if (req.workflow === "director" && plan.engine === "engine") {
+      const r = await engineDirectorShot(ctx, o.say, soundtrack);
+      const used = creditsFor(plan.engine, req.quality, r.seconds);
+      if (used < plan.credits) await o.refund(plan.credits - used);
+      const item = await save(`motion-director-${title}.mp4`, r.file);
+      return { saved: [item], failed: [], message: `Saved to your Media Library: ${item.name}` };
+    }
     if (plan.engine === "director") {
       const file = await directorShot(ctx, o.say, soundtrack);
       const item = await save(`motion-director-${title}.mp4`, file);

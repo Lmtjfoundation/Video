@@ -7,6 +7,7 @@ import {
   Clapperboard,
   Film,
   ImagePlus,
+  Lightbulb,
   LoaderCircle,
   MapPin,
   Music,
@@ -39,7 +40,9 @@ import {
   CAMERA_MOVES,
   cleanMotionRequest,
   clipBounds,
+  ENGINE_DIRECTOR_PICTURES,
   ENGINE_LABEL,
+  ENGINE_SECONDS,
   engineOf,
   MOTION_LIMITS,
   MOTION_RATES,
@@ -61,7 +64,7 @@ import {
 
 type Lite = { id: string; name: string; kind: "image" | "video" | "audio"; url: string; createdAt: string };
 type Kind = Lite["kind"];
-type Info = { engine: boolean; cloud: boolean; setup?: string };
+type Info = { engine: boolean; engineSwap?: boolean; cloud: boolean; setup?: string };
 type Slot = { key: string; mediaId: string };
 type CharUi = Slot & { name: string };
 type PicUi = Slot;
@@ -150,6 +153,20 @@ const ENGINES: { id: TransferEngine | "auto"; text: string }[] = [
   { id: "animate", text: "Brings your picture to life with the clip's moves, in the picture's own setting. 2–30 s a clip, 480p or 720p." },
   { id: "engine", text: "Vueio's own engine: up to 5 s a clip, filmed at 480p and upscaled to HD." },
 ];
+
+/** Character swap and Director film in the cloud when it's switched on, or on Vueio's own engine. */
+const OWN_ENGINE_TEXT: Record<Exclude<MotionWorkflow, "transfer">, { auto: string; engine: string }> = {
+  swap: {
+    auto: "Vueio Swap when it's switched on: replaces the person in each clip with your character, matching the clip's light. 2–30 s a clip, 480p or 720p. Otherwise Vueio Engine.",
+    engine: `Vueio's own engine: the person in each clip becomes your character; the scene, camera and moves stay. Up to ${ENGINE_SECONDS} s a clip, filmed at 480p and upscaled to HD.`,
+  },
+  director: {
+    auto: "Vueio Director when it's switched on: one new shot of 4–30 s at 720p from every reference, each cited by number in its brief. Otherwise Vueio Engine.",
+    engine: `Vueio's own engine: one shot of up to ${ENGINE_SECONDS} s that follows your first motion clip, with up to ${ENGINE_DIRECTOR_PICTURES} of your pictures. Filmed at 480p and upscaled to HD.`,
+  },
+};
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const QUALITY: Partial<Record<MotionEngineId, [MotionQuality, string][]>> = {
   pro: [["standard", "Standard · 720p"], ["high", "Pro · 1080p"]],
@@ -567,12 +584,15 @@ export default function MotionStudioPage() {
       .catch((e) => toast((e as Error).message, "error"));
   }, [toast]);
 
-  const avail = useMemo(() => ({ engine: !!info?.engine, cloud: !!info?.cloud }), [info]);
+  const avail = useMemo(() => ({ engine: !!info?.engine, engineSwap: !!info?.engineSwap, cloud: !!info?.cloud }), [info]);
   const engineId = engineOf({ workflow, engine }, avail);
   const bounds = clipBounds(engineId, orientation);
   const camBounds = clipBounds("director", orientation);
   const director = workflow === "director";
-  const dfltLength = director ? 10 : bounds.max;
+  // A Director shot on Vueio Engine follows the first motion clip (up to 5 s) and up to three pictures.
+  const ownDirector = director && engineId === "engine";
+  const cloudDirector = director && !ownDirector;
+  const dfltLength = cloudDirector ? 10 : bounds.max;
 
   // Trims follow the engine's limits when the engine or the workflow changes.
   useEffect(() => {
@@ -782,8 +802,10 @@ export default function MotionStudioPage() {
               subtitle={
                 workflow === "swap"
                   ? `Up to ${maxClips} clips. The person in each one becomes the character you choose; scene, camera and moves stay.`
-                  : director
-                    ? `Up to ${maxClips} clips whose moves the shot uses, ${MOTION_LIMITS.directorReferenceSeconds} s in all. Upload several at once; trim each to the moment you want.`
+                  : ownDirector
+                    ? `${ENGINE_LABEL.engine} follows the moves of the first clip, up to ${ENGINE_SECONDS} s; trim it to the moment you want. The cloud Director takes up to ${maxClips} clips.`
+                    : director
+                      ? `Up to ${maxClips} clips whose moves the shot uses, ${MOTION_LIMITS.directorReferenceSeconds} s in all. Upload several at once; trim each to the moment you want.`
                     : `Up to ${maxClips} clips, one new shot each, cut together in this order. One person in frame and a steady camera work best.`
               }
               action={<UploadButton kind="video" busy={!!uploading["Motion clips"]} onFiles={(f) => addTo(clips, "video", f, maxClips, "Motion clips")} />}
@@ -841,7 +863,7 @@ export default function MotionStudioPage() {
                       <Plus className="h-4 w-4" /> Add a clip slot
                     </button>
                   )}
-                  {director && (
+                  {cloudDirector && (
                     <div className="grid gap-1.5">
                       <div className="flex justify-between text-[11px] text-white/55">
                         <span>Reference clips in all</span>
@@ -869,7 +891,7 @@ export default function MotionStudioPage() {
                 ] as const
               ).map(([slots, what, Icon, text, max]) => (
                 <Card key={what}>
-                  <CardHeader icon={<Icon className="h-4 w-4" />} title={what} subtitle={`${text} Optional.`} action={<UploadButton kind="image" busy={!!uploading[what]} onFiles={(f) => addTo(slots, "image", f, max, what)} />} />
+                  <CardHeader icon={<Icon className="h-4 w-4" />} title={what} subtitle={`${text} Optional.${ownDirector && what === "Looks" ? ` ${ENGINE_LABEL.engine} leaves these out; describe the look in the direction instead.` : ""}`} action={<UploadButton kind="image" busy={!!uploading[what]} onFiles={(f) => addTo(slots, "image", f, max, what)} />} />
                   <DropArea kind="image" multiple onFiles={(f) => addTo(slots, "image", f, max, what)} className="rounded-b-2xl">
                     {() => (
                       <div className="grid grid-cols-1 gap-3 p-4 md:grid-cols-2">
@@ -902,7 +924,15 @@ export default function MotionStudioPage() {
               ))}
 
               <Card>
-                <CardHeader icon={<Camera className="h-4 w-4" />} title="Camera clip" subtitle="Optional: a clip whose camera movement the shot copies (a push in, an orbit, a drone rise). Without one, pick a camera move on the right." />
+                <CardHeader
+                  icon={<Camera className="h-4 w-4" />}
+                  title="Camera clip"
+                  subtitle={
+                    ownDirector
+                      ? `Optional, for the cloud Director: a clip whose camera movement the shot copies. ${ENGINE_LABEL.engine} keeps the motion clip's own camera.`
+                      : "Optional: a clip whose camera movement the shot copies (a push in, an orbit, a drone rise). Without one, pick a camera move on the right."
+                  }
+                />
                 <div className="p-4">
                   <ClipSlot
                     title={cam.mediaId ? "Camera clip" : "No camera clip"}
@@ -938,7 +968,7 @@ export default function MotionStudioPage() {
               title="Soundtrack"
               subtitle={
                 director
-                  ? nativeSound
+                  ? nativeSound && cloudDirector
                     ? "Optional. With Vueio's own sound on, the soundtrack guides the shot's timing and sound."
                     : "Optional. Plays under the finished shot, faded out at the end."
                   : "Optional. Plays under the video with every shot cut together, in place of the clips' own sound. Each clip is also saved on its own."
@@ -984,7 +1014,7 @@ export default function MotionStudioPage() {
           )}
 
           <Card>
-            <CardHeader icon={<Sparkles className="h-4 w-4" />} title="Engine" subtitle={workflow === "transfer" ? "Who films the motion transfer." : `${WORKFLOWS.find((w) => w.id === workflow)!.name} films on ${ENGINE_LABEL[engineId]}.`} />
+            <CardHeader icon={<Sparkles className="h-4 w-4" />} title="Engine" subtitle={workflow === "transfer" ? "Who films the motion transfer." : workflow === "swap" ? "Who films the character swap." : "Who films the Director shot."} />
             <div className="grid gap-2 p-4">
               {workflow === "transfer" ? (
                 ENGINES.map((e) => {
@@ -1002,16 +1032,21 @@ export default function MotionStudioPage() {
                   );
                 })
               ) : (
-                <div className="rounded-xl border border-white/10 bg-white/[0.03] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-semibold text-white">{ENGINE_LABEL[engineId]}</span>
-                    {info && <Badge tone={avail.cloud ? "mint" : "neutral"}>{avail.cloud ? "Ready" : "Not on yet"}</Badge>}
-                  </div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/55">
-                    {director ? "Films one new shot of 4–30 s at 720p from every reference, each cited by number in its brief." : "Replaces the person in each clip with your character, matching the clip's light. 2–30 s a clip, 480p or 720p."}
-                  </p>
-                  <p className="mt-1.5 text-[11px] font-medium text-gold-200/90">{rateText(engineId)}</p>
-                </div>
+                (["auto", "engine"] as const).map((choice) => {
+                  const id = choice === "auto" ? engineOf({ workflow, engine: "auto" }, avail) : "engine";
+                  const on = id === "engine" ? avail.engine && avail.engineSwap : avail.cloud;
+                  const picked = choice === "engine" ? engine === "engine" : engine !== "engine";
+                  return (
+                    <button key={choice} type="button" aria-pressed={picked} onClick={() => setEngine(choice)} className={cn("rounded-xl border p-3 text-left transition", picked ? "border-mint-400 bg-mint-400/10" : "border-white/10 bg-white/[0.03] hover:border-white/20")}>
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-white">{choice === "auto" ? `Auto · ${ENGINE_LABEL[id]}` : ENGINE_LABEL.engine}</span>
+                        {info && <Badge tone={on ? "mint" : "neutral"}>{on ? "Ready" : "Not on yet"}</Badge>}
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-white/55">{OWN_ENGINE_TEXT[workflow][choice]}</p>
+                      <p className="mt-1.5 text-[11px] font-medium text-gold-200/90">{rateText(id)}</p>
+                    </button>
+                  );
+                })
               )}
             </div>
           </Card>
@@ -1036,7 +1071,7 @@ export default function MotionStudioPage() {
                   />
                 </Group>
               )}
-              {(engineId === "pro" || (director && !cam.mediaId)) && (
+              {(engineId === "pro" || (cloudDirector && !cam.mediaId)) && (
                 <Field label="Camera">
                   <Select value={camera} onChange={(e) => setCamera(e.target.value as CameraMove)}>
                     {CAMERA_MOVES.map((m) => (
@@ -1047,14 +1082,21 @@ export default function MotionStudioPage() {
                   </Select>
                 </Field>
               )}
-              {director && (
+              {ownDirector && (
+                <Group label="Shot length" hint={`follows the first motion clip, up to ${ENGINE_SECONDS} s`}>
+                  <p className="text-sm tabular-nums text-white/85">{plan.seconds > 0 ? secs(plan.seconds) : "Add a motion clip"}</p>
+                </Group>
+              )}
+              {cloudDirector && (
                 <Range label="Shot length" value={seconds} min={MOTION_LIMITS.directorSeconds.min} max={MOTION_LIMITS.directorSeconds.max} step={1} onChange={setSeconds} show={`${seconds} s`} />
               )}
-              <Group label="Frame" hint={frame === "auto" ? (director ? "Vueio picks the shape" : "each shot keeps its shape") : "every shot in this shape"}>
+              <Group label="Frame" hint={frame === "auto" ? (cloudDirector ? "Vueio picks the shape" : ownDirector ? "the shot keeps the clip's shape" : "each shot keeps its shape") : "every shot in this shape"}>
                 <Segmented value={frame} options={FRAMES} onChange={setFrame} />
               </Group>
-              {director ? (
+              {cloudDirector ? (
                 <ToggleRow title="Vueio's own sound" text="Effects, ambience and music made with the shot." checked={nativeSound} onChange={setNativeSound} />
+              ) : ownDirector ? (
+                <ToggleRow title="Keep the clip's sound" text={soundtrack ? "Your soundtrack plays under the shot instead." : "Music and voices from the motion clip stay under the shot."} checked={keepSound && !soundtrack} onChange={setKeepSound} disabled={!!soundtrack} />
               ) : (
                 <ToggleRow title="Keep the clips' sound" text="Music and voices from each clip stay under its shot." checked={keepSound} onChange={setKeepSound} />
               )}
@@ -1086,8 +1128,12 @@ export default function MotionStudioPage() {
             <div className="grid gap-3 p-4">
               {director ? (
                 <div className="flex items-baseline justify-between gap-3 text-sm">
-                  <span className="text-white/70">One shot from {req.characters.length + req.places.length + req.styles.length} pictures and {req.clips.length + (req.cameraClip ? 1 : 0)} clips</span>
-                  <span className="shrink-0 tabular-nums text-white/85">{seconds} s</span>
+                  <span className="text-white/70">
+                    {ownDirector
+                      ? `One shot from ${plural(Math.min(ENGINE_DIRECTOR_PICTURES, req.characters.length + req.places.length), "picture")} and the first motion clip`
+                      : `One shot from ${plural(req.characters.length + req.places.length + req.styles.length, "picture")} and ${plural(req.clips.length + (req.cameraClip ? 1 : 0), "clip")}`}
+                  </span>
+                  <span className="shrink-0 tabular-nums text-white/85">{ownDirector ? secs(plan.seconds) : `${seconds} s`}</span>
                 </div>
               ) : plan.shots.length ? (
                 <ul className="grid gap-1.5">
@@ -1116,6 +1162,16 @@ export default function MotionStudioPage() {
                     <li key={p} className="flex gap-2">
                       <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gold-300" />
                       <span>{p}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              {info && !reading && plan.notes.length > 0 && (
+                <ul className="grid gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] p-3 text-xs leading-relaxed text-white/70">
+                  {plan.notes.map((n) => (
+                    <li key={n} className="flex gap-2">
+                      <Lightbulb className="mt-0.5 h-3.5 w-3.5 shrink-0 text-mint-300" />
+                      <span>{n}</span>
                     </li>
                   ))}
                 </ul>

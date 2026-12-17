@@ -12,7 +12,8 @@ export const maxDuration = 120;
 
 const ENGINE_OFF = "Video tools run on Vueio's engine (a GPU). The admin connects it in Admin → App settings → Integrations → Vueio Video Engine.";
 const ASPECTS = ["9:16", "16:9", "1:1"];
-const TASKS: VideoEditTask[] = ["restyle", "relight", "motion", "background", "inpaint"];
+/** Video Tools' edits. The engine's "swap" task belongs to Motion Studio (Character swap), so it isn't offered here. */
+const TASKS = ["restyle", "relight", "motion", "background", "inpaint"] as const satisfies readonly VideoEditTask[];
 const asked = <T>(p: Promise<T>) =>
   p.catch((e: Error) => {
     throw new RequestError(e.message);
