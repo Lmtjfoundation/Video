@@ -1,8 +1,10 @@
 import { authed, body, fail, ok } from "@/lib/http-api";
+import { db } from "@/lib/db";
+import type { MediaItem } from "@/lib/types";
 import { spendCredits } from "@/lib/auth";
 import { startJob } from "@/lib/jobs";
 import { CREDIT_COST } from "@/lib/plans";
-import { recentVueioVideos, VIDEO_ASPECTS, VIDEO_SECONDS, videoSeconds, vueioVideoCredits, vueioVideoJob, vueioVideoReady, type VideoAspect, type VueioVideoInput } from "@/lib/vueio-video";
+import { cleanVideoRefs, recentVueioVideos, VIDEO_ASPECTS, VIDEO_REFS, VIDEO_SECONDS, videoSeconds, vueioVideoCredits, vueioVideoJob, vueioVideoReady, type VideoAspect, type VueioVideoInput } from "@/lib/vueio-video";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +15,7 @@ export const GET = authed(async (_req, user) => {
     ...ready,
     aspects: VIDEO_ASPECTS,
     seconds: VIDEO_SECONDS,
+    refs: VIDEO_REFS,
     credits: { second: CREDIT_COST.klingSecond, soundSecond: CREDIT_COST.klingSoundSecond, picture: CREDIT_COST.aiImage },
     videos: await recentVueioVideos(user.id),
   });
@@ -32,6 +35,13 @@ export const POST = authed(async (req, user) => {
     endMediaId: b.endMediaId ? String(b.endMediaId) : undefined,
     avoid: b.avoid ? String(b.avoid).slice(0, 400) : undefined,
   };
+  const refs = cleanVideoRefs(b.refs);
+  if (refs.length && input.startMediaId) return fail("Reference pictures shape the opening frame Vueio paints. Remove the starting picture to use them, or remove the references.");
+  if (refs.length) {
+    const found = await Promise.all(refs.map((r) => db().get<MediaItem>("media", r.mediaId)));
+    if (found.some((m) => !m || m.kind !== "image")) return fail("One of the reference pictures isn't in your Media Library.");
+    input.refs = refs;
+  }
   const { ready, pictures } = await vueioVideoReady();
   if (!ready) return fail("Vueio Video isn't switched on yet. The admin finishes setting it up in Admin → App settings → Integrations.", 503);
   if (!input.startMediaId && !pictures) return fail("Pick a starting picture: Vueio can't paint the opening frame right now.", 503);
