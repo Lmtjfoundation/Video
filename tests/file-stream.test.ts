@@ -13,12 +13,21 @@ async function readAll(s: ReadableStream<Uint8Array>) {
   return new Uint8Array(await new Response(s).arrayBuffer());
 }
 
+/**
+ * Byte-for-byte comparison. toEqual walks a 1 MB array element by element (about 2 s), which runs past the 5 s
+ * test timeout when CI runs every test file at once.
+ */
+function sameBytes(got: Uint8Array, want: Uint8Array) {
+  expect(got.length).toBe(want.length);
+  expect(Buffer.from(got.buffer, got.byteOffset, got.byteLength).equals(Buffer.from(want.buffer, want.byteOffset, want.byteLength))).toBe(true);
+}
+
 describe("fileStream", () => {
   it("streams the whole file", async () => {
-    expect(await readAll(fileStream(file))).toEqual(data);
+    sameBytes(await readAll(fileStream(file)), data);
   });
   it("streams an inclusive byte range", async () => {
-    expect(await readAll(fileStream(file, 1000, 300_999, 4096))).toEqual(data.subarray(1000, 301_000));
+    sameBytes(await readAll(fileStream(file, 1000, 300_999, 4096)), data.subarray(1000, 301_000));
   });
   it("survives the client cancelling mid-stream", async () => {
     const r = fileStream(file, 0, undefined, 1024).getReader();
