@@ -289,7 +289,7 @@ describe("Motion Studio plan", () => {
   });
 
   it("never names an AI vendor to members", () => {
-    expect(readFileSync("src/app/motion-studio/page.tsx", "utf8")).not.toMatch(VENDORS);
+    expect(readFileSync("src/components/motion-workspace.tsx", "utf8")).not.toMatch(VENDORS);
     for (const label of Object.values(ENGINE_LABEL)) expect(label).not.toMatch(VENDORS);
     const ownDirector = planMotion(transfer({ workflow: "director", characters: [], styles: ["med_s"], nativeSound: true, cameraClip: { mediaId: "med_c", length: 1 } }, 9, 20), GPU);
     const problems = [

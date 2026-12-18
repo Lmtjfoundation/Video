@@ -88,6 +88,50 @@ describe("Vueio Video", () => {
     expect(steps.some((s) => /Painting the opening frame/.test(s))).toBe(true);
   });
 
+  it("keeps reference slots to real pictures, known roles, short notes and six slots, and numbers them in the brief", async () => {
+    const { cleanVideoRefs, refBrief, VIDEO_REFS } = await import("@/lib/vueio-video");
+    expect(VIDEO_REFS.max).toBe(6);
+    const raw = [
+      { mediaId: "med_a", role: "character", note: "  Mama   Lou " },
+      { mediaId: "med_a", role: "place" }, // the same picture twice is kept once
+      { mediaId: "", role: "look" },
+      { mediaId: "med_b", role: "villain" }, // unknown role: a character
+      { mediaId: "med_c", role: "place", note: "x".repeat(200) },
+      ...["d", "e", "f", "g", "h"].map((x) => ({ mediaId: `med_${x}`, role: "look" })),
+    ];
+    const refs = cleanVideoRefs(raw);
+    expect(refs).toHaveLength(6);
+    expect(refs[0]).toEqual({ mediaId: "med_a", role: "character", note: "Mama Lou" });
+    expect(refs[1]).toEqual({ mediaId: "med_b", role: "character" });
+    expect(refs[2].note).toHaveLength(80);
+    expect(cleanVideoRefs("nope")).toEqual([]);
+    const brief = refBrief(refs.slice(0, 4));
+    expect(brief).toContain("Reference picture 1 is Mama Lou: keep exactly the same face");
+    expect(brief).toContain("Reference picture 2 is Character 2");
+    expect(brief).toContain("Reference picture 3 is the setting");
+    expect(brief).toContain("Reference picture 4 is the look");
+    expect(refBrief([])).toBe("");
+  });
+
+  it("paints the opening frame from several reference pictures, then films it", async () => {
+    const calls = foundry({ requestId: "kl-refs" });
+    const { asUser } = await import("@/lib/db");
+    const { storeFile } = await import("@/lib/media");
+    const { makeVueioVideo } = await import("@/lib/vueio-video");
+    const steps: string[] = [];
+    await asUser(USER, async () => {
+      const bytes = Buffer.from(png, "base64");
+      const lou = await storeFile(USER, { name: "lou.png", type: "image/png", bytes });
+      const porch = await storeFile(USER, { name: "porch.png", type: "image/png", bytes });
+      await makeVueioVideo(USER, { prompt: "Mama Lou laughs on her front porch as the wind chimes move", aspect: "16:9", seconds: 5, sound: false, refs: [{ mediaId: lou.id, role: "character", note: "Mama Lou" }, { mediaId: porch.id, role: "place" }] }, (m) => steps.push(m), "job_refs");
+    });
+    const paint = calls.find((c) => c.url.startsWith(FOUNDRY) && !c.url.startsWith(ROUTE))!;
+    expect(JSON.stringify(paint.body)).toContain("Reference picture 1 is Mama Lou");
+    expect(JSON.stringify(paint.body)).toContain("Reference picture 2 is the setting");
+    expect(calls.some((c) => c.url === `${ROUTE}/image-to-video`)).toBe(true);
+    expect(steps).toContain("Painting the opening frame from your 2 reference pictures…");
+  });
+
   it("collects a clip that was already filming before a restart, without starting (and paying for) another", async () => {
     const calls = foundry({ requestId: "kl-resume" });
     const { asUser } = await import("@/lib/db");

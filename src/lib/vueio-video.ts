@@ -37,6 +37,55 @@ export interface VueioVideoInput {
   endMediaId?: string;
   /** What to keep out of the shot. */
   avoid?: string;
+  /**
+   * Reference pictures from the Media Library (up to VIDEO_REFS.max): characters, settings and looks. Without a
+   * starting picture they shape the opening frame Vueio paints, which the camera then films.
+   */
+  refs?: VideoRef[];
+}
+
+export type VideoRefRole = "character" | "place" | "look";
+export interface VideoRef {
+  mediaId: string;
+  role: VideoRefRole;
+  /** A character's name, or a word on what to take from this picture. */
+  note?: string;
+}
+export const VIDEO_REF_ROLES: readonly VideoRefRole[] = ["character", "place", "look"];
+export const VIDEO_REFS = { max: 6 } as const;
+
+/** The reference slots as sent by the page, kept to real ids, known roles, short notes and the slot limit. */
+export function cleanVideoRefs(raw: unknown): VideoRef[] {
+  if (!Array.isArray(raw)) return [];
+  const out: VideoRef[] = [];
+  const seen = new Set<string>();
+  for (const r of raw) {
+    const mediaId = String((r as VideoRef)?.mediaId ?? "").trim();
+    if (!mediaId || seen.has(mediaId) || mediaId.length > 80) continue;
+    seen.add(mediaId);
+    const role = VIDEO_REF_ROLES.includes((r as VideoRef).role) ? (r as VideoRef).role : "character";
+    const note = String((r as VideoRef).note ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+    out.push({ mediaId, role, ...(note ? { note } : {}) });
+    if (out.length === VIDEO_REFS.max) break;
+  }
+  return out;
+}
+
+/** How the opening frame uses each reference, numbered in the order the pictures are sent. */
+export function refBrief(refs: VideoRef[]): string {
+  if (!refs.length) return "";
+  let chars = 0;
+  const lines = refs.map((r, i) => {
+    const n = `Reference picture ${i + 1}`;
+    if (r.role === "character") {
+      chars++;
+      const who = r.note || `Character ${chars}`;
+      return `${n} is ${who}: keep exactly the same face, hair, body and clothes.`;
+    }
+    if (r.role === "place") return `${n} is the setting${r.note ? ` (${r.note})` : ""}: the scene takes place there.`;
+    return `${n} is the look${r.note ? ` (${r.note})` : ""}: match its colour, light and style, not its content.`;
+  });
+  return ` ${lines.join(" ")}`;
 }
 
 /** Whole seconds, held to what the camera films. */
@@ -62,6 +111,12 @@ export async function frameTo(bytes: Buffer, aspect: VideoAspect): Promise<RefIm
   return { mimeType: "image/jpeg", base64: jpg.toString("base64") };
 }
 
+/** A reference picture kept whole (no crop), at most 1536 px on its long side, as a JPEG. */
+async function frameRef(bytes: Buffer): Promise<RefImage> {
+  const jpg = await sharp(bytes).rotate().resize(1536, 1536, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 90 }).toBuffer();
+  return { mimeType: "image/jpeg", base64: jpg.toString("base64") };
+}
+
 async function picture(id: string, what: string): Promise<Buffer> {
   const m = await db().get<MediaItem>("media", id);
   if (!m || m.kind !== "image") throw new Error(`That ${what} wasn't found in your Media Library.`);
@@ -84,8 +139,10 @@ export async function makeVueioVideo(userId: string, o: VueioVideoInput, say: (m
   if (o.startMediaId) start = await frameTo(await picture(o.startMediaId, "starting picture"), o.aspect);
   else if (pending) start = { mimeType: "image/jpeg", base64: "" }; // already filming: the frame was sent before the restart
   else {
-    say("Painting the opening frame…");
-    const img = await makeImage({ prompt: `${prompt}. The opening frame of this shot as a cinematic film still: natural light, real textures, rich detail, no text or captions.`, aspect: o.aspect, size: "2K" });
+    const refs = cleanVideoRefs(o.refs);
+    say(refs.length ? `Painting the opening frame from your ${refs.length} reference picture${refs.length === 1 ? "" : "s"}…` : "Painting the opening frame…");
+    const pics = await Promise.all(refs.map(async (r, i) => frameRef(await picture(r.mediaId, `reference picture ${i + 1}`))));
+    const img = await makeImage({ prompt: `${prompt}. The opening frame of this shot as a cinematic film still: natural light, real textures, rich detail, no text or captions.${refBrief(refs)}`, refs: pics.length ? pics : undefined, aspect: o.aspect, size: "2K" });
     start = await frameTo(img.bytes, o.aspect);
   }
   const end = o.endMediaId && !pending ? await frameTo(await picture(o.endMediaId, "last picture"), o.aspect) : undefined;
