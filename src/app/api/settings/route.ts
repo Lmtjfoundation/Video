@@ -24,8 +24,14 @@ export const PUT = authed(async (req, user) => {
   const plan = planById(user.plan);
   const maxPerDay = plan.maxPostsPerDay ?? ABSOLUTE_MAX_POSTS_PER_DAY;
   if (patch.postsPerDay != null) {
-    if (patch.postsPerDay > maxPerDay) return fail(plan.maxPostsPerDay === null ? `For account safety, the most is ${ABSOLUTE_MAX_POSTS_PER_DAY} posts per day per platform.` : `${plan.name} allows up to ${maxPerDay} posts a day per platform. Upgrade for more.`, 402);
-    patch.postsPerDay = clamp(Math.round(patch.postsPerDay), 1, maxPerDay);
+    const asked = Math.round(Number(patch.postsPerDay) || 1);
+    // The Settings page sends every setting with each save, so only choosing more than the plan allows is refused. A
+    // stored value above the limit (the default 3 on Free, or after a downgrade) is brought down to it instead of
+    // blocking every other change.
+    if (asked > maxPerDay && asked !== before.postsPerDay) {
+      return fail(plan.maxPostsPerDay === null ? `For account safety, the most is ${ABSOLUTE_MAX_POSTS_PER_DAY} posts per day per platform.` : `${plan.name} allows ${maxPerDay} post${maxPerDay === 1 ? "" : "s"} a day per platform. Upgrade for more.`, 402);
+    }
+    patch.postsPerDay = clamp(asked, 1, maxPerDay);
   }
   if (patch.limits) {
     for (const p of PLATFORMS) if (patch.limits[p]) patch.limits[p].postsPerDay = clamp(Math.round(patch.limits[p].postsPerDay), 0, maxPerDay);
