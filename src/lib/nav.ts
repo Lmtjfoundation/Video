@@ -9,21 +9,21 @@ export type Section = { key: string; href: string; label: string; short: string;
  * are in, its tools. Each section also has a hub page with a card per tool, so nothing is ever more than two taps away.
  */
 export const SECTIONS: Section[] = [
-  { key: "home", href: "/", label: "Home", short: "Home", icon: LayoutDashboard, blurb: "Your agent's status, money pipeline and latest activity.", tools: [] },
+  { key: "home", href: "/", label: "Home", short: "Home", icon: LayoutDashboard, blurb: "See what is going on, and start something new.", tools: [] },
   {
     key: "make", href: "/make", label: "Make", short: "Make", icon: Sparkles,
-    blurb: "Pick what you want to make. Start here has the most-used; everything else is below.",
+    blurb: "Pick what you want to make. The easiest ones are at the top.",
     tools: [
       // Start here: the five things most people come to make, each one tap away.
-      { group: "Start here", href: "/video", label: "Vueio Video", icon: Video, blurb: "Type what happens, or start from a picture. Get a cinematic clip with natural motion, sound and speech." },
-      { group: "Start here", href: "/episodes", label: "Episode Studio", icon: ListVideo, blurb: "Type a premise. Get a finished episode: a recurring cast, filmed shots, acted voices, lip sync, score, titles and captions." },
-      { group: "Start here", href: "/video-lab", label: "Video Lab", icon: FlaskConical, blurb: "Describe a video. AI writes every shot and films it with camera moves, effects, voice and music." },
-      { group: "Start here", href: "/story-video", label: "Pitch to Movie", icon: Clapperboard, blurb: "Type a one-line pitch. Get a narrated, finished movie with pictures, voice and music." },
-      { group: "Start here", href: "/video-tools?tab=music", label: "Music Video", icon: Music2, blurb: "Add your song, describe the look. Get a video cut to the beat." },
-      { group: "Start here", href: "/voice-lab?tab=v2v", label: "Voice & Lip Sync", icon: Mic, blurb: "Put any voice on any video, and make the mouth match the words." },
-      { group: "Start here", href: "/voice-lab?tab=presenter", label: "Talking Presenter", icon: UserRound, blurb: "A lifelike presenter says your script, lips matching every word." },
-      { group: "Start here", href: "/images", label: "Pictures", icon: Palette, blurb: "Make, edit and upscale pictures, keeping your characters' faces." },
-      { group: "Start here", href: "/studio", label: "Posts & Captions", icon: Sparkles, blurb: "Posts, captions and short videos for every platform in one go." },
+      { group: "Start here", href: "/video", label: "Vueio Video", icon: Video, blurb: "Type what happens. Get a short video clip with sound." },
+      { group: "Start here", href: "/episodes", label: "Episode Studio", icon: ListVideo, blurb: "Type your idea. Get a full episode with the same characters every time." },
+      { group: "Start here", href: "/video-lab", label: "Video Lab", icon: FlaskConical, blurb: "Say what video you want. Vueio plans it and makes it, with voice and music." },
+      { group: "Start here", href: "/story-video", label: "Pitch to Movie", icon: Clapperboard, blurb: "Type one sentence. Get a finished movie with pictures, a voice and music." },
+      { group: "Start here", href: "/video-tools?tab=music", label: "Music Video", icon: Music2, blurb: "Add your song. Get a video that moves with the beat." },
+      { group: "Start here", href: "/voice-lab?tab=v2v", label: "Voice & Lip Sync", icon: Mic, blurb: "Change the voice in a video, and make the lips match." },
+      { group: "Start here", href: "/voice-lab?tab=presenter", label: "Talking Presenter", icon: UserRound, blurb: "A person on screen says your words for you." },
+      { group: "Start here", href: "/images", label: "Pictures", icon: Palette, blurb: "Make pictures, or fix and sharpen your own." },
+      { group: "Start here", href: "/studio", label: "Posts & Captions", icon: Sparkles, blurb: "Write posts and captions for all your apps at once." },
       // Movies & series: bigger projects, step by step.
       { group: "Movies & series", href: "/writers", label: "Writers' Room", icon: Feather, blurb: "Plan a series: story bible, characters and episode scripts." },
       { group: "Movies & series", href: "/series", label: "Series Studio", icon: ListVideo, blurb: "Keep characters looking the same in every episode." },
@@ -45,7 +45,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "grow", href: "/grow", label: "Grow", short: "Grow", icon: Rocket,
-    blurb: "Find what's trending, schedule it, post it and answer your audience.",
+    blurb: "Find what people like, plan your posts, and answer comments.",
     tools: [
       { href: "/trends", label: "Trend Radar", icon: Flame, blurb: "What's rising right now in your niche." },
       { href: "/niche", label: "Niche Lab", icon: Compass, blurb: "Find a niche and the angle that earns." },
@@ -56,7 +56,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "files", href: "/files", label: "Library", short: "Library", icon: FolderOpen,
-    blurb: "Everything you've made or uploaded, plus music, sound and footage to use.",
+    blurb: "Everything you made or uploaded, plus free music and sounds to use.",
     tools: [
       { href: "/media", label: "My Media", icon: Images, blurb: "Your pictures, videos and audio." },
       { href: "/library", label: "Asset Library", icon: Library, blurb: "Music, sound effects, footage and templates, with licenses." },
@@ -64,7 +64,7 @@ export const SECTIONS: Section[] = [
   },
   {
     key: "account", href: "/account", label: "Account", short: "Account", icon: UserRound,
-    blurb: "Your plan, settings and history.",
+    blurb: "Your plan, your settings, and what Vueio did for you.",
     tools: [
       { href: "/plans", label: "Plans & Billing", icon: CreditCard, blurb: "Your plan, credits and invoices." },
       { href: "/settings", label: "Settings", icon: Settings, blurb: "Autopilot, brand voice and your own AI keys." },
@@ -93,6 +93,15 @@ if (MOTION_ONLY) {
   if (sound) sound.blurb = "Music, sound effects and voiceovers from a description.";
   const explain = make.tools.find((t) => t.href === "/explain");
   if (explain) explain.blurb = "Paste anything and get it in plain English, or as a 4K motion graphics video.";
+}
+
+/** The group of tools the simple menu keeps (the most-used ones). Sections without groups keep all their tools. */
+export const SIMPLE_GROUP = "Start here";
+
+/** A section's tools as the simple menu shows them: only "Start here" where the section has it. */
+export function simpleTools(tools: Tool[]): Tool[] {
+  const start = tools.filter((t) => t.group === SIMPLE_GROUP);
+  return start.length ? start : tools;
 }
 
 /** Which section a path belongs to (a section's hub, or any of its tools). */
