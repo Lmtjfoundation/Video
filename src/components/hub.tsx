@@ -1,17 +1,25 @@
 "use client";
 import Link from "next/link";
+import { useState } from "react";
 import { ArrowRight } from "lucide-react";
-import { PageHeader } from "@/components/ui";
-import { SECTIONS, grouped } from "@/lib/nav";
+import { Button, PageHeader } from "@/components/ui";
+import { useSimpleMenu } from "@/lib/easy-mode";
+import { useApp } from "@/lib/store";
+import { SECTIONS, grouped, simpleTools } from "@/lib/nav";
 
 /** A section's hub: one card per tool, so every function is one tap from the sidebar. */
 export function Hub({ section }: { section: string }) {
   const s = SECTIONS.find((x) => x.key === section)!;
+  const { status } = useApp();
+  const [simple] = useSimpleMenu(status?.me.user.role === "admin");
+  const [all, setAll] = useState(false);
+  const few = simpleTools(s.tools);
+  const cut = simple && !all && few.length < s.tools.length;
   return (
     <>
       <PageHeader title={s.label} subtitle={s.blurb} />
       <div className="flex flex-col gap-7">
-        {grouped(s.tools).map(({ group, tools }) => (
+        {grouped(cut ? few : s.tools).map(({ group, tools }) => (
           <section key={group || "tools"} aria-label={group || s.label}>
             {group && <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-[0.14em] text-white/55">{group}</h2>}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -32,6 +40,12 @@ export function Hub({ section }: { section: string }) {
             </div>
           </section>
         ))}
+        {cut && (
+          <div className="flex flex-col items-start gap-2">
+            <Button variant="secondary" size="lg" onClick={() => setAll(true)}>Show all {s.tools.length} tools</Button>
+            <p className="text-[13px] text-white/50">These are the easiest tools. More are here when you are ready.</p>
+          </div>
+        )}
       </div>
     </>
   );

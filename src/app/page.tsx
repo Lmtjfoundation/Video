@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
-import { TriangleAlert, ArrowRight, Bot, CalendarDays, CircleDollarSign, MessageSquare, Power, Rocket, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { TriangleAlert, ArrowRight, Bot, CalendarDays, CircleDollarSign, Clapperboard, Link2, MessageSquare, PenLine, Power, Rocket, Send, ShieldCheck, Sparkles } from "lucide-react";
+import { CINEMATIC } from "@/lib/product";
 import { useApp } from "@/lib/store";
 import { fmtDateTime, timeAgo } from "@/lib/client";
 import { Badge, Button, Card, CardHeader, Empty, PageHeader, PlatformChip, ScoreRing, Stat, Switch } from "@/components/ui";
@@ -34,27 +35,29 @@ export default function Dashboard() {
         { ok: env.stripe, label: "Payments", hint: "Admin → App settings → Connect Stripe", href: "/admin?tab=settings" },
       ]
     : [
-        { ok: connected > 0, label: "Link a social account", hint: "Platforms tab", href: "/platforms" },
-        { ok: stats.scheduled + stats.inReview > 0, label: "Schedule your first posts", hint: "Calendar → Fill my week" },
+        { ok: connected > 0, label: "Link a social account", hint: "Open Platforms", href: "/platforms" },
+        { ok: stats.scheduled + stats.inReview > 0, label: "Plan your first posts", hint: "Open Calendar, then tap Fill my week", href: "/calendar" },
       ];
   const setupDone = setup.every((s) => s.ok);
 
   return (
     <>
       <PageHeader
-        title="Command Center"
-        subtitle="Your agent's status, money pipeline and latest activity."
+        title="Home"
+        subtitle="See what is going on, and start something new."
         actions={
           <>
             <Link href="/calendar">
               <Button variant="secondary"><CalendarDays className="h-4 w-4" /> Calendar</Button>
             </Link>
             <Link href="/studio">
-              <Button variant="primary"><Sparkles className="h-4 w-4" /> Create content</Button>
+              <Button variant="primary"><Sparkles className="h-4 w-4" /> Make something</Button>
             </Link>
           </>
         }
       />
+
+      <QuickStart />
 
       {readyForYouCount > 0 && (
         <Card className="mb-6 overflow-hidden border-gold-400/25 p-0">
@@ -92,24 +95,24 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
             <Toggle
               icon={<Rocket className="h-4 w-4" />}
-              title="Autopilot posting"
-              desc="Publishes scheduled posts on time"
+              title="Post for me"
+              desc="Vueio posts your planned posts on time"
               checked={settings.autopilot}
               onChange={(v) => updateSettings({ autopilot: v })}
               disabled={settings.killSwitch}
             />
             <Toggle
               icon={<Bot className="h-4 w-4" />}
-              title="Auto-engagement"
-              desc={settings.requireReplyApproval ? "Drafts replies for your approval" : "Replies automatically"}
+              title="Answer comments for me"
+              desc={settings.requireReplyApproval ? "Vueio writes replies, you approve them" : "Vueio replies by itself"}
               checked={settings.autoReply}
               onChange={(v) => updateSettings({ autoReply: v })}
               disabled={settings.killSwitch}
             />
             <Toggle
               icon={<ShieldCheck className="h-4 w-4" />}
-              title="Approve replies first"
-              desc="Recommended while you tune the voice"
+              title="Check replies first"
+              desc="You approve each reply before it is sent"
               checked={settings.requireReplyApproval}
               onChange={(v) => updateSettings({ requireReplyApproval: v })}
             />
@@ -120,7 +123,7 @@ export default function Dashboard() {
             onClick={() => updateSettings({ killSwitch: !settings.killSwitch })}
             className="md:min-w-[190px]"
           >
-            <Power className="h-4 w-4" /> {settings.killSwitch ? "Release kill switch" : "Kill switch"}
+            <Power className="h-4 w-4" /> {settings.killSwitch ? "Start again" : "Stop everything"}
           </Button>
         </div>
       </Card>
@@ -147,7 +150,7 @@ export default function Dashboard() {
         <Card className="mb-6 border-gold-400/20 p-5">
           <div className="mb-3 flex items-center gap-2 text-gold-300">
             <TriangleAlert className="h-4 w-4" />
-            <span className="text-sm font-semibold">Finish setup</span>
+            <span className="text-sm font-semibold">Get set up</span>
           </div>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-5">
             {setup.map((s) => (
@@ -168,25 +171,25 @@ export default function Dashboard() {
       )}
 
       <div className="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Stat label="Scheduled" value={stats.scheduled} sub={`${stats.drafts} drafts · ${stats.copyReady} copy-ready`} icon={<CalendarDays className="h-4 w-4" />} accent="violet" />
-        <Stat label="Published today" value={stats.publishedToday} sub={stats.failed ? `${stats.failed} need attention` : "No failures"} icon={<Send className="h-4 w-4" />} accent={stats.failed ? "red" : "mint"} />
+        <Stat label="Planned posts" value={stats.scheduled} sub={`${stats.drafts} drafts · ${stats.copyReady} ready to copy`} icon={<CalendarDays className="h-4 w-4" />} accent="violet" />
+        <Stat label="Posted today" value={stats.publishedToday} sub={stats.failed ? `${stats.failed} need your help` : "No problems"} icon={<Send className="h-4 w-4" />} accent={stats.failed ? "red" : "mint"} />
         <Stat
-          label="Est. revenue · next 7 days"
+          label="Money you might make · next 7 days"
           value={<span className="text-gradient">{usd(stats.weekRevenueLow)}–{usd(stats.weekRevenueHigh)}</span>}
-          sub={`Avg money score ${stats.avgMoneyScore} · from your inputs`}
+          sub={`A guess from your settings · money score ${stats.avgMoneyScore}`}
           icon={<CircleDollarSign className="h-4 w-4" />}
           accent="gold"
         />
         <Stat
-          label="Replies"
+          label="Replies to check"
           value={stats.pendingReplies}
-          sub={`awaiting approval · ${stats.repliesSent} sent${stats.escalated ? ` · ${stats.escalated} escalated` : ""}`}
+          sub={`waiting for you · ${stats.repliesSent} sent${stats.escalated ? ` · ${stats.escalated} need you` : ""}`}
           icon={<MessageSquare className="h-4 w-4" />}
         />
       </div>
 
       <Card className="mb-6 grid grid-cols-1 gap-4 p-5 sm:grid-cols-[1fr_1fr_auto] sm:items-center">
-        <UsageBar label={`AI credits · ${me.plan.name}`} used={Math.max(0, Math.max(me.plan.credits, me.creditsLeft) - me.creditsLeft)} total={Math.max(me.plan.credits, me.creditsLeft)} />
+        <UsageBar label={`Credits used · ${me.plan.name} plan`} used={Math.max(0, Math.max(me.plan.credits, me.creditsLeft) - me.creditsLeft)} total={Math.max(me.plan.credits, me.creditsLeft)} />
         <UsageBar label="Posts this month" used={me.user.usage.posts} total={me.plan.postsPerMonth} />
         <Link href="/plans"><Button size="sm" variant={me.creditsLeft < me.plan.credits * 0.15 ? "gold" : "secondary"}>{me.plan.id === "unlimited" ? "Plan & billing" : "Upgrade"}</Button></Link>
       </Card>
@@ -199,8 +202,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <Card className="lg:col-span-3">
           <CardHeader
-            title="Up next"
-            subtitle="The next posts in the queue"
+            title="Coming up next"
+            subtitle="The next posts Vueio will send"
             icon={<CalendarDays className="h-4 w-4" />}
             action={<Link href="/calendar" className="text-xs text-mint-300 hover:underline">Calendar</Link>}
           />
@@ -220,8 +223,8 @@ export default function Dashboard() {
           ) : (
             <Empty
               icon={<CalendarDays className="h-6 w-6" />}
-              title="Nothing scheduled"
-              body="Fill your week in one click — the agent writes and schedules 3 posts a day per platform."
+              title="No posts planned yet"
+              body="Tap Open calendar, then Fill my week. Vueio writes your posts and plans when they go out."
               action={
                 <div className="flex flex-wrap justify-center gap-2">
                   <Link href="/calendar"><Button variant="primary">Open calendar <ArrowRight className="h-4 w-4" /></Button></Link>
@@ -233,7 +236,7 @@ export default function Dashboard() {
         </Card>
 
         <Card className="lg:col-span-2">
-          <CardHeader title="Live activity" subtitle="What the agent just did" icon={<Bot className="h-4 w-4" />} action={<Link href="/logs" className="text-xs text-mint-300 hover:underline">All logs</Link>} />
+          <CardHeader title="What Vueio did" subtitle="The latest things done for you" icon={<Bot className="h-4 w-4" />} action={<Link href="/logs" className="text-xs text-mint-300 hover:underline">All logs</Link>} />
           {logs.length ? (
             <ul className="max-h-[420px] divide-y divide-white/[0.05] overflow-auto">
               {logs.map((l) => (
@@ -250,7 +253,7 @@ export default function Dashboard() {
               ))}
             </ul>
           ) : (
-            <Empty title="No activity yet" body="Generate your first post to see the agent at work." />
+            <Empty title="Nothing yet" body="Make your first post and you will see it here." />
           )}
         </Card>
       </div>
@@ -262,6 +265,34 @@ export default function Dashboard() {
         <Badge>{settings.timezone}</Badge>
       </div>
     </>
+  );
+}
+
+/** Four big buttons for the things most people come to do, in plain words. */
+function QuickStart() {
+  const items = [
+    { href: CINEMATIC ? "/video" : "/studio", icon: Clapperboard, title: "Make a video", body: "Type what happens. Vueio makes it." },
+    { href: "/studio", icon: PenLine, title: "Write a post", body: "Posts and captions for your apps." },
+    { href: "/calendar", icon: CalendarDays, title: "Post every day for me", body: "Plan a whole week in one tap." },
+    { href: "/platforms", icon: Link2, title: "Link my apps", body: "Facebook, TikTok, YouTube and more." },
+  ];
+  return (
+    <section aria-label="What do you want to do?" className="mb-6">
+      <h2 className="mb-3 text-[17px] font-semibold text-white">What do you want to do?</h2>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {items.map(({ href, icon: Icon, title, body }) => (
+          <Link key={title} href={href} className="focus-ring glass group flex items-center gap-4 rounded-2xl p-4 ring-1 ring-mint-400/20 transition-colors hover:bg-white/[0.06]">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-mint-400/[0.12] text-mint-300 ring-1 ring-mint-400/25">
+              <Icon className="h-6 w-6" />
+            </span>
+            <span className="min-w-0">
+              <span className="block text-[16px] font-semibold text-white">{title}</span>
+              <span className="block text-[13.5px] leading-snug text-white/60">{body}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+    </section>
   );
 }
 
