@@ -44,6 +44,8 @@ import {
   ENGINE_LABEL,
   ENGINE_SECONDS,
   engineOf,
+  engineOn,
+  FAST_SECONDS,
   MOTION_LIMITS,
   MOTION_RATES,
   planMotion,
@@ -64,7 +66,7 @@ import {
 
 type Lite = { id: string; name: string; kind: "image" | "video" | "audio"; url: string; createdAt: string };
 type Kind = Lite["kind"];
-type Info = { engine: boolean; engineSwap?: boolean; cloud: boolean; setup?: string };
+type Info = { engine: boolean; engineSwap?: boolean; cloud: boolean; fast?: boolean; setup?: string };
 type Slot = { key: string; mediaId: string };
 type CharUi = Slot & { name: string };
 type PicUi = Slot;
@@ -148,9 +150,10 @@ export const WORKFLOWS: { id: MotionWorkflow; name: string; text: string; Icon: 
 ];
 
 const ENGINES: { id: TransferEngine | "auto"; text: string }[] = [
-  { id: "auto", text: "Motion Pro when it's switched on, otherwise Vueio Engine." },
+  { id: "auto", text: "Motion Pro when it's switched on, then Motion Fast, then Vueio Engine." },
   { id: "pro", text: "The most faithful: body, hands and expressions follow the clip. 3–30 s a clip, 720p or 1080p." },
   { id: "animate", text: "Brings your picture to life with the clip's moves, in the picture's own setting. 2–30 s a clip, 480p or 720p." },
+  { id: "fast", text: `Ready in seconds: your character dances with the clip's style and rhythm, not every pose. 2–${FAST_SECONDS} s a clip, 768p or 1080p.` },
   { id: "engine", text: "Vueio's own engine: up to 5 s a clip, filmed at 480p and upscaled to HD." },
 ];
 
@@ -170,6 +173,7 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 const QUALITY: Partial<Record<MotionEngineId, [MotionQuality, string][]>> = {
   pro: [["standard", "Standard · 720p"], ["high", "Pro · 1080p"]],
+  fast: [["standard", "768p"], ["high", "1080p"]],
   animate: [["standard", "480p"], ["high", "720p"]],
   swap: [["standard", "480p"], ["high", "720p"]],
 };
@@ -179,6 +183,7 @@ const FRAMES: [MotionFrame, string][] = [["auto", "Auto"], ["9:16", "9:16"], ["1
 function rateText(e: MotionEngineId) {
   if (e === "engine") return `${MOTION_RATES.engine} credits a second`;
   if (e === "pro") return `${MOTION_RATES.pro.standard}–${MOTION_RATES.pro.high} credits a second`;
+  if (e === "fast") return `${MOTION_RATES.fast.standard}–${MOTION_RATES.fast.high} credits a second`;
   if (e === "animate" || e === "swap") return `${MOTION_RATES.animate.standard}–${MOTION_RATES.animate.high} credits a second`;
   return `${MOTION_RATES.director} credits a second`;
 }
@@ -590,7 +595,7 @@ export function MotionWorkspace({ workflow: outer, onWorkflow, picker = true }: 
       .catch((e) => toast((e as Error).message, "error"));
   }, [toast]);
 
-  const avail = useMemo(() => ({ engine: !!info?.engine, engineSwap: !!info?.engineSwap, cloud: !!info?.cloud }), [info]);
+  const avail = useMemo(() => ({ engine: !!info?.engine, engineSwap: !!info?.engineSwap, cloud: !!info?.cloud, fast: !!info?.fast }), [info]);
   const engineId = engineOf({ workflow, engine }, avail);
   const bounds = clipBounds(engineId, orientation);
   const camBounds = clipBounds("director", orientation);
@@ -649,7 +654,7 @@ export function MotionWorkspace({ workflow: outer, onWorkflow, picker = true }: 
   if (filledClips.length > maxClips) problems.push(`${WORKFLOWS.find((w) => w.id === workflow)!.name} takes up to ${maxClips} clips. Remove ${filledClips.length - maxClips}.`);
   problems.push(...plan.problems);
   const refSeconds = director ? req.clips.reduce((s, c) => s + c.length, 0) + (req.cameraClip?.length ?? 0) : 0;
-  const words = engineId === "pro" || engineId === "engine" || director;
+  const words = engineId === "pro" || engineId === "fast" || engineId === "engine" || director;
   const makesCut = !director && ((filledClips.length > 1 && join) || !!soundtrack);
   const canFilm = !!info && !reading && !problems.length && rights && !busy;
 
@@ -1023,7 +1028,7 @@ export function MotionWorkspace({ workflow: outer, onWorkflow, picker = true }: 
               {workflow === "transfer" ? (
                 ENGINES.map((e) => {
                   const id = e.id === "auto" ? engineOf({ workflow: "transfer", engine: "auto" }, avail) : e.id;
-                  const on = id === "engine" ? avail.engine : avail.cloud;
+                  const on = engineOn(id, avail);
                   return (
                     <button key={e.id} type="button" aria-pressed={engine === e.id} onClick={() => setEngine(e.id)} className={cn("rounded-xl border p-3 text-left transition", engine === e.id ? "border-mint-400 bg-mint-400/10" : "border-white/10 bg-white/[0.03] hover:border-white/20")}>
                       <div className="flex items-center justify-between gap-2">
@@ -1075,7 +1080,7 @@ export function MotionWorkspace({ workflow: outer, onWorkflow, picker = true }: 
                   />
                 </Group>
               )}
-              {(engineId === "pro" || (cloudDirector && !cam.mediaId)) && (
+              {(engineId === "pro" || engineId === "fast" || (cloudDirector && !cam.mediaId)) && (
                 <Field label="Camera">
                   <Select value={camera} onChange={(e) => setCamera(e.target.value as CameraMove)}>
                     {CAMERA_MOVES.map((m) => (

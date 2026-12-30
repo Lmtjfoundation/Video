@@ -14,7 +14,7 @@ import { CREDIT_COST } from "./plans";
 
 export type MotionWorkflow = "transfer" | "swap" | "director";
 /** Who films a motion transfer. */
-export type TransferEngine = "pro" | "animate" | "engine";
+export type TransferEngine = "pro" | "animate" | "engine" | "fast";
 export type MotionEngineId = TransferEngine | "swap" | "director";
 export type MotionFrame = "auto" | "9:16" | "16:9" | "1:1";
 export type CameraMove = "follow" | "static" | "push-in" | "pull-out" | "pan-left" | "pan-right" | "orbit" | "crane-up" | "handheld";
@@ -80,7 +80,12 @@ export interface MotionAvailability {
   engineSwap: boolean;
   /** The cloud motion engines (Motion Pro, Animate, Swap and Director) are switched on. */
   cloud: boolean;
+  /** Motion Fast (MiniMax H3 on the owner's Azure Foundry) is connected: motion transfers with no GPU of Vueio's own. */
+  fast?: boolean;
 }
+
+/** Longest motion clip Motion Fast follows in one shot (it films up to 15 s; its reference clips were tested at 4–10 s). */
+export const FAST_SECONDS = 10;
 
 /** Seconds of a clip Vueio's own engine changes in one pass: ENGINE_CLIP_SECONDS in own-video.ts (a test keeps them equal). */
 export const ENGINE_SECONDS = 5;
@@ -103,6 +108,7 @@ export const ENGINE_LABEL: Record<MotionEngineId, string> = {
   pro: "Vueio Motion Pro",
   animate: "Vueio Animate",
   engine: "Vueio Engine",
+  fast: "Vueio Motion Fast",
   swap: "Vueio Swap",
   director: "Vueio Director",
 };
@@ -112,6 +118,8 @@ export function clipBounds(engine: MotionEngineId, orientation: Orientation): { 
   switch (engine) {
     case "engine":
       return { min: 1, max: ENGINE_SECONDS };
+    case "fast":
+      return { min: 2, max: FAST_SECONDS };
     case "pro":
       // 3–30 s when the character follows the clip's orientation, up to 10 s when they face as in the picture.
       return { min: 3, max: orientation === "picture" ? 10 : 30 };
@@ -128,6 +136,9 @@ export function clipBounds(engine: MotionEngineId, orientation: Orientation): { 
  *   Cloud and Hedra list the same model at 12.6¢ a second in standard (720p) and 16.8¢ in pro (1080p): 9 and 12 credits.
  * - animate and swap: Wan 2.2 Animate on Replicate (no price on its page either). fal lists it at 4¢ (480p) and 8¢
  *   (720p) a "video second" of 16 frames, so 7.5¢ and 15¢ for a second at 30 fps: 6 and 11 credits.
+ * - fast: MiniMax H3 Max on the owner's Azure Foundry, at 768p (standard) and 1080p (high). Azure shows no price for
+ *   it before the first bill (checked Dec 2026), so it's priced like Motion Pro: 9 and 12 credits. Compare with the
+ *   Azure invoice (Cost Management) and adjust here.
  * - director: Seedance 2.5 at 720p, as the Film Engine charges for it (CREDIT_COST.seedanceSecond).
  * Compare the cloud rates with the first Replicate invoice and adjust them here.
  */
@@ -135,12 +146,14 @@ export const MOTION_RATES = {
   engine: CREDIT_COST.editSecond,
   pro: { standard: 9, high: 12 },
   animate: { standard: 6, high: 11 },
+  fast: { standard: 9, high: 12 },
   director: CREDIT_COST.seedanceSecond,
 } as const;
 
 export function rateFor(engine: MotionEngineId, quality: MotionQuality): number {
   if (engine === "engine") return MOTION_RATES.engine;
   if (engine === "pro") return MOTION_RATES.pro[quality];
+  if (engine === "fast") return MOTION_RATES.fast[quality];
   if (engine === "animate" || engine === "swap") return MOTION_RATES.animate[quality];
   return MOTION_RATES.director;
 }
@@ -150,13 +163,17 @@ export const creditsFor = (engine: MotionEngineId, quality: MotionQuality, secon
 
 /**
  * The engine a request films on. Swap and Director run in the cloud when it's switched on, and on Vueio Engine when
- * it isn't (or when the person picks Vueio Engine), so every workflow works with only Vueio's own GPU.
+ * it isn't (or when the person picks Vueio Engine), so every workflow works with only Vueio's own GPU. A motion
+ * transfer on Auto takes Motion Pro, else Motion Fast (on Azure, ready in seconds, no GPU to wake), else Vueio Engine.
  */
 export function engineOf(req: Pick<MotionRequest, "workflow" | "engine">, avail: MotionAvailability): MotionEngineId {
   if (req.workflow === "swap" || req.workflow === "director") return req.engine === "engine" || !avail.cloud ? "engine" : req.workflow;
   if (req.engine !== "auto") return req.engine;
-  return avail.cloud ? "pro" : "engine";
+  return avail.cloud ? "pro" : avail.fast ? "fast" : "engine";
 }
+
+/** Whether `engine` is switched on. */
+export const engineOn = (engine: MotionEngineId, avail: MotionAvailability) => (engine === "engine" ? avail.engine : engine === "fast" ? !!avail.fast : avail.cloud);
 
 /** Pictures a Director shot on Vueio Engine can follow at once (the characters first, then the settings). */
 export const ENGINE_DIRECTOR_PICTURES = 3;
@@ -186,7 +203,7 @@ export function planMotion(req: MotionRequest, avail: MotionAvailability): Motio
   const engine = engineOf(req, avail);
   const label = ENGINE_LABEL[engine];
   const problems: string[] = [];
-  if (engine === "engine" ? !avail.engine : !avail.cloud) problems.push(`${label} isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.`);
+  if (!engineOn(engine, avail)) problems.push(`${label} isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.`);
   else if (engine === "engine" && req.workflow !== "transfer" && !avail.engineSwap)
     problems.push(`${label} isn't switched on for ${req.workflow === "swap" ? "Character swap" : "Director shots"} yet. The admin turns it on by updating Vueio's engine.`);
   if (!req.characters.length) problems.push("Add a picture of who performs the motion.");
@@ -238,7 +255,7 @@ export function planMotion(req: MotionRequest, avail: MotionAvailability): Motio
 // ---------- Cleaning what the page sends ----------
 
 const WORKFLOWS: MotionWorkflow[] = ["transfer", "swap", "director"];
-const ENGINES: (TransferEngine | "auto")[] = ["auto", "pro", "animate", "engine"];
+const ENGINES: (TransferEngine | "auto")[] = ["auto", "pro", "animate", "fast", "engine"];
 const FRAMES: MotionFrame[] = ["auto", "9:16", "16:9", "1:1"];
 export const CAMERA_MOVES: CameraMove[] = ["follow", "static", "push-in", "pull-out", "pan-left", "pan-right", "orbit", "crane-up", "handheld"];
 
@@ -344,8 +361,18 @@ const CAMERA_TEXT: Record<CameraMove, string> = {
 
 export const characterName = (req: Pick<MotionRequest, "characters">, i: number) => req.characters[i]?.name || `Character ${i + 1}`;
 
-/** The words for one motion transfer on Motion Pro or Vueio's engine (Animate and Swap take no words). */
+/** The words for one motion transfer on Motion Pro, Motion Fast or Vueio's engine (Animate and Swap take no words). */
 export function transferPrompt(req: MotionRequest, clip: ClipSlot, engine: MotionEngineId): string {
+  if (engine === "fast")
+    return [
+      "The character from reference image 1 performs the movement from reference video 1: the same steps, arm moves, body rhythm and timing, beat for beat, with the same face, hair, body and clothes as in the image.",
+      CAMERA_TEXT[req.camera] || "The framing and camera follow reference video 1.",
+      req.direction,
+      clip.note,
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .slice(0, 2500);
   const parts =
     engine === "engine"
       ? ["The character from the reference picture performs the movement from the clip, with the same face, hair, body and clothes as in the picture.", req.direction, clip.note]

@@ -62,6 +62,8 @@ export interface Integrations {
   azureAiTranscribeDeployment?: string;
   /** Kling V3 Pro deployment on the Foundry resource (cinematic video clips); "off" switches Kling off. */
   azureKlingDeployment?: string;
+  /** MiniMax H3 Max deployment on the Foundry resource (Motion Studio's Motion Fast); "off" switches it off. */
+  azureMinimaxDeployment?: string;
   /** Azure AI Video Indexer account (/subscriptions/…/providers/Microsoft.VideoIndexer/accounts/…): Study a Video. */
   videoIndexerResourceId?: string;
   /** Azure OpenAI image deployment for scene keyframes (e.g. gpt-image-1.5); FLUX.2 on Azure Foundry when empty. */
@@ -280,7 +282,7 @@ export async function integrationStatus() {
     },
     elevenlabs: { ...entry("ELEVENLABS_API_KEY", i.elevenlabsKey), voiceId: i.elevenlabsVoiceId || process.env.ELEVENLABS_VOICE_ID || "" },
     replicate: entry("REPLICATE_API_TOKEN", i.replicateKey),
-    azureAi: { ...entry("AZURE_AI_KEY", i.azureAiKey), url: i.azureAiEndpoint || process.env.AZURE_AI_ENDPOINT || "", deployment: i.azureAiImageDeployment || process.env.AZURE_AI_IMAGE_DEPLOYMENT || "flux-kontext", region: i.azureAiRegion || process.env.AZURE_AI_REGION || "eastus2", chat: i.azureAiChatDeployment || process.env.AZURE_AI_CHAT_DEPLOYMENT || "gpt-5.4-mini", premium: i.azureAiPremiumDeployment || process.env.AZURE_AI_PREMIUM_DEPLOYMENT || "", transcribe: i.azureAiTranscribeDeployment || process.env.AZURE_AI_TRANSCRIBE_DEPLOYMENT || "", kling: i.azureKlingDeployment || process.env.AZURE_AI_KLING_DEPLOYMENT || "kling-v3-pro" },
+    azureAi: { ...entry("AZURE_AI_KEY", i.azureAiKey), url: i.azureAiEndpoint || process.env.AZURE_AI_ENDPOINT || "", deployment: i.azureAiImageDeployment || process.env.AZURE_AI_IMAGE_DEPLOYMENT || "flux-kontext", region: i.azureAiRegion || process.env.AZURE_AI_REGION || "eastus2", chat: i.azureAiChatDeployment || process.env.AZURE_AI_CHAT_DEPLOYMENT || "gpt-5.4-mini", premium: i.azureAiPremiumDeployment || process.env.AZURE_AI_PREMIUM_DEPLOYMENT || "", transcribe: i.azureAiTranscribeDeployment || process.env.AZURE_AI_TRANSCRIBE_DEPLOYMENT || "", kling: i.azureKlingDeployment || process.env.AZURE_AI_KLING_DEPLOYMENT || "kling-v3-pro", minimax: i.azureMinimaxDeployment || process.env.AZURE_AI_MINIMAX_DEPLOYMENT || "minimax-h3-max" },
     azureOnly: await azureOnly(i),
     azureStorage: { ...entry("AZURE_STORAGE_CONNECTION_STRING", i.azureStorageConnection), container: i.azureStorageContainer || process.env.AZURE_STORAGE_CONTAINER || "media", account: (i.azureStorageConnection || process.env.AZURE_STORAGE_CONNECTION_STRING || "").match(/AccountName=([^;]+)/)?.[1] || i.azureStorageAccount || process.env.AZURE_STORAGE_ACCOUNT || "" },
     azureIdentity: {

@@ -7,6 +7,7 @@ import { MediaGenError } from "./gemini-media";
 import { replicateKey } from "./integrations";
 import { readFile, storeFile } from "./media";
 import { ownEngineReady, ownVideoEdit } from "./own-video";
+import { minimaxMotion, minimaxReady } from "./azure-minimax";
 import { replicateReady, seedanceFilm, uploadToReplicate, type RefFile } from "./replicate-video";
 import { runCmd } from "./proc";
 import type { MediaItem } from "./types";
@@ -40,6 +41,8 @@ import {
  *   with up to three reference pictures).
  * - Motion Pro: Kling 3.0 Motion Control on Replicate. Animate and Swap: Wan 2.2 Animate on Replicate.
  * - Director: Seedance 2.5 on Replicate with its full reference set (seedanceFilm).
+ * - Motion Fast: MiniMax H3 on the owner's Azure Foundry (azure-minimax.ts), motion transfer only. It needs no GPU of
+ *   Vueio's own and works in Azure-only mode, so motion transfer works with only Azure connected.
  * Replicate is never called in Azure-only mode (replicateKey() is empty there), so every workflow runs on Vueio Engine then.
  * Messages that reach members name Vueio, never a model or a vendor.
  */
@@ -54,8 +57,13 @@ const NOT_ON = "Vueio's cloud motion engines aren't switched on yet. The admin t
 const BLOCKED = "The content filter declined this shot. Try a different picture or clip, or reword the direction.";
 
 export async function motionAvailability(): Promise<MotionAvailability> {
-  const [engine, swap, cloud] = await Promise.all([ownEngineReady("video-edits").catch(() => false), ownEngineReady("video-swap").catch(() => false), replicateReady().catch(() => false)]);
-  return { engine, engineSwap: engine && swap, cloud };
+  const [engine, swap, cloud, fast] = await Promise.all([
+    ownEngineReady("video-edits").catch(() => false),
+    ownEngineReady("video-swap").catch(() => false),
+    replicateReady().catch(() => false),
+    minimaxReady().catch(() => false),
+  ]);
+  return { engine, engineSwap: engine && swap, cloud, fast };
 }
 
 // ---------- Files ----------
@@ -149,6 +157,14 @@ async function trimClip(dir: string, c: TrimmedClip, tag: string, bounds: { min:
   await fs.rm(src, { force: true });
   const info = await probe(file);
   return { file, seconds: Math.min(length, info.duration || length), info };
+}
+
+/** A smaller copy of a trimmed clip to send as a reference (longest side 1280, no sound): quick to upload whole. */
+async function referenceCopy(dir: string, file: string, tag: string): Promise<Buffer> {
+  const out = path.join(dir, `${tag}-ref.mp4`);
+  const even = (side: string) => `trunc(min(1280,${side})/2)*2`;
+  await ff(["-i", file, "-an", "-vf", `scale='if(gte(iw,ih),${even("iw")},-2)':'if(gte(iw,ih),-2,${even("ih")})':flags=lanczos,setsar=1`, "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", "-pix_fmt", "yuv420p", "-movflags", "+faststart", out]);
+  return fs.readFile(out);
 }
 
 /**
@@ -286,9 +302,11 @@ export type MotionDeps = {
   /** Makes a file reachable by the cloud engines; returns its link. */
   upload: (bytes: Buffer, mime: string, name: string) => Promise<string>;
   director: typeof seedanceFilm;
+  /** Motion Fast on Azure: a character picture moving like a clip. Returns the MP4. */
+  fast: typeof minimaxMotion;
   store: typeof storeFile;
 };
-const DEFAULT_DEPS: MotionDeps = { edit: ownVideoEdit, predict: replicatePredict, upload: cloudUpload, director: seedanceFilm, store: storeFile };
+const DEFAULT_DEPS: MotionDeps = { edit: ownVideoEdit, predict: replicatePredict, upload: cloudUpload, director: seedanceFilm, fast: minimaxMotion, store: storeFile };
 
 const userMessage = (e: unknown) => (e instanceof MediaGenError ? e.message : "something went wrong. Please try again.");
 
@@ -318,6 +336,13 @@ async function transferShot(ctx: Ctx, k: number, shot: MotionShot): Promise<{ fi
     const swap = req.workflow === "swap";
     const prompt = swap ? swapPrompt(req, shot.clip) : transferPrompt(req, shot.clip, engine);
     await fs.writeFile(raw, await deps.edit({ task: swap ? "swap" : "motion", video: await fs.readFile(t.file), prompt, image: { bytes: pic.bytes, mime: pic.mime }, aspect, seconds: t.seconds }));
+    audio = req.keepSound && t.info.audio ? t.file : null;
+  } else if (engine === "fast") {
+    const aspect = req.frame === "auto" ? aspectOf(t.info.width, t.info.height) : req.frame;
+    const [image, video] = await Promise.all([prepPicture(pic.bytes, req.frame, 2048), referenceCopy(dir, t.file, `clip${k}`)]);
+    const prompt = transferPrompt(req, shot.clip, engine);
+    await fs.writeFile(raw, await deps.fast({ prompt, image, video, seconds: t.seconds, resolution: req.quality === "high" ? "1080P" : "768P", aspect }));
+    // The shot keeps the clip's own sound (Motion Fast makes its own, which isn't the clip's).
     audio = req.keepSound && t.info.audio ? t.file : null;
   } else {
     if (engine !== "pro" && engine !== "animate" && engine !== "swap") throw new MediaGenError("Choose an engine for the motion transfer.");
@@ -451,8 +476,8 @@ export async function runMotion(
     const n = plan.shots.length;
     const done: ({ file: string; item: MediaItem } | null)[] = Array(n).fill(null);
     const failures: { k: number; why: string }[] = [];
-    // Vueio's engine runs one job at a time; the cloud films two clips at once.
-    await eachLimit(plan.shots, plan.engine === "engine" ? 1 : 2, async (shot, k) => {
+    // Vueio's engine runs one job at a time, and Motion Fast takes two starts a minute; the cloud films two clips at once.
+    await eachLimit(plan.shots, plan.engine === "engine" || plan.engine === "fast" ? 1 : 2, async (shot, k) => {
       const tag = n > 1 ? `Clip ${k + 1} of ${n}` : "The clip";
       try {
         o.say(`${tag}: filming with ${ENGINE_LABEL[plan.engine]}…`);
