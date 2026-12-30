@@ -13,7 +13,7 @@ export const maxDuration = 120;
 export const GET = authed(async (_req, user) => {
   const avail = await motionAvailability();
   let setup: string | undefined;
-  if (user.role === "admin" && !(avail.cloud && avail.engine && avail.engineSwap)) {
+  if (user.role === "admin" && !(avail.cloud && avail.engine && avail.engineSwap && avail.fast)) {
     const i = await getIntegrations();
     const notes: string[] = [];
     if (!avail.cloud) {
@@ -28,12 +28,14 @@ export const GET = authed(async (_req, user) => {
         notes.push(`Motion Pro, Animate and the cloud Swap and Director run on Replicate, which the "Azure only" switch keeps off. To use them, turn off "Azure only" in Admin → App settings → Integrations.${appWide}${tokenNote}`);
       // Not Azure-only, so the only thing missing is the token (ready means a token is saved).
       else notes.push("Motion Pro, Animate and the cloud Swap and Director run on Replicate: save a Replicate API token with billing set up in Admin → App settings → Integrations → Replicate.");
-      if (avail.engine) notes.push(avail.engineSwap ? "Until then, motion transfer, Character swap and Director all film on Vueio Engine (up to 5 s a shot)." : "Until then, motion transfer films on Vueio Engine (up to 5 s a shot).");
+      if (avail.fast) notes.push("Until then, motion transfer films on Vueio Motion Fast, on your Azure Foundry resource.");
+      if (avail.engine) notes.push(avail.engineSwap ? `Until then, ${avail.fast ? "" : "motion transfer, "}Character swap and Director film on Vueio Engine (up to 5 s a shot).` : avail.fast ? "" : "Until then, motion transfer films on Vueio Engine (up to 5 s a shot).");
     }
     if (avail.engine && !avail.engineSwap)
       notes.push("Character swap and Director on Vueio Engine need the GPU engine updated to this version: run engine/azure/install.sh again on the GPU machine (it fetches the engine and restarts it).");
+    if (!avail.fast) notes.push("Vueio Motion Fast needs the MiniMax H3 Max model deployed on your Azure Foundry resource (as minimax-h3-max, or the name set in Admin → App settings → Integrations → Azure AI). It also works with \"Azure only\" on.");
     if (!avail.engine) notes.push("Vueio Engine needs the GPU engine connected in Admin → App settings → Integrations → Vueio Video Engine. It also works with \"Azure only\" on.");
-    setup = notes.join(" ") || undefined;
+    setup = notes.filter(Boolean).join(" ") || undefined;
   }
   return ok({ ...avail, rates: MOTION_RATES, limits: MOTION_LIMITS, setup });
 });

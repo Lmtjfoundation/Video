@@ -14,6 +14,7 @@ import {
   ENGINE_SECONDS,
   engineDirectorBrief,
   engineOf,
+  FAST_SECONDS,
   MOTION_LIMITS,
   MOTION_RATES,
   motionTitle,
@@ -36,6 +37,8 @@ const CLOUD = { engine: false, engineSwap: false, cloud: true };
 const GPU = { engine: true, engineSwap: true, cloud: false };
 const BOTH = { engine: true, engineSwap: true, cloud: true };
 const NONE = { engine: false, engineSwap: false, cloud: false };
+/** Only Motion Fast on Azure: no GPU of Vueio's own and no cloud engines. */
+const FAST = { engine: false, engineSwap: false, cloud: false, fast: true };
 /** A GPU engine from before Character swap and Director shots: motion transfer only. */
 const OLD_GPU = { engine: true, engineSwap: false, cloud: false };
 
@@ -289,7 +292,7 @@ describe("Motion Studio plan", () => {
   });
 
   it("never names an AI vendor to members", () => {
-    expect(readFileSync("src/app/motion-studio/page.tsx", "utf8")).not.toMatch(VENDORS);
+    expect(readFileSync("src/components/motion-workspace.tsx", "utf8")).not.toMatch(VENDORS);
     for (const label of Object.values(ENGINE_LABEL)) expect(label).not.toMatch(VENDORS);
     const ownDirector = planMotion(transfer({ workflow: "director", characters: [], styles: ["med_s"], nativeSound: true, cameraClip: { mediaId: "med_c", length: 1 } }, 9, 20), GPU);
     const problems = [
@@ -307,6 +310,55 @@ describe("Motion Studio plan", () => {
     const facing = server.filter((l) => /MediaGenError\(|say\(|^const (NOT_ON|BLOCKED) =|message = /.test(l) && !/console\./.test(l));
     expect(facing.length).toBeGreaterThan(8);
     for (const l of facing) expect(l).not.toMatch(VENDORS);
+  });
+});
+
+describe("Motion Studio's Motion Fast", () => {
+  it("films motion transfers on Auto when only Azure is connected, after Motion Pro", () => {
+    expect(engineOf({ workflow: "transfer", engine: "auto" }, FAST)).toBe("fast");
+    expect(engineOf({ workflow: "transfer", engine: "auto" }, { ...BOTH, fast: true })).toBe("pro");
+    expect(engineOf({ workflow: "transfer", engine: "auto" }, { ...GPU, fast: true })).toBe("fast");
+    expect(engineOf({ workflow: "transfer", engine: "engine" }, { ...GPU, fast: true })).toBe("engine");
+    expect(engineOf({ workflow: "transfer", engine: "auto" }, GPU)).toBe("engine");
+    expect(cleanMotionRequest({ engine: "fast" }).engine).toBe("fast");
+  });
+
+  it("prices and limits its clips, and says when it isn't on", () => {
+    const req = transfer({ engine: "fast", quality: "standard" }, 2, 4.2);
+    expect(planMotion(req, FAST)).toMatchObject({ engine: "fast", credits: 2 * 5 * MOTION_RATES.fast.standard, problems: [] });
+    expect(planMotion(transfer({ engine: "fast" }, 1, 3), FAST).credits).toBe(3 * MOTION_RATES.fast.high);
+    expect(clipBounds("fast", "clip")).toEqual({ min: 2, max: FAST_SECONDS });
+    expect(planMotion(transfer({ engine: "fast" }, 1, FAST_SECONDS + 2), FAST).problems).toEqual([`Clip 1 is ${FAST_SECONDS + 2} s; Vueio Motion Fast films up to ${FAST_SECONDS} s a clip. Trim it.`]);
+    expect(planMotion(transfer({ engine: "fast" }), GPU).problems[0]).toBe("Vueio Motion Fast isn't switched on yet. The admin turns it on in Admin → App settings → Integrations.");
+    // At least the margin Vueio keeps on every cloud engine.
+    expect(MOTION_RATES.fast.standard).toBeGreaterThanOrEqual(MOTION_RATES.pro.standard);
+  });
+
+  it("words each shot for the reference picture and clip, with the camera and the person's direction", () => {
+    const req = transfer({ engine: "fast", camera: "push-in", direction: "On a neon street at night" });
+    const p = transferPrompt(req, req.clips[0], "fast");
+    expect(p.startsWith("The character from reference image 1 performs the movement from reference video 1")).toBe(true);
+    expect(p).toContain("slowly and smoothly pushes in");
+    expect(p).toContain("On a neon street at night");
+    expect(transferPrompt(transfer({ engine: "fast" }), transfer().clips[0], "fast")).toContain("The framing and camera follow reference video 1.");
+  });
+
+  it("sends Azure exactly the request its model takes", async () => {
+    const { minimaxRequest, minimaxBase, minimaxSeconds } = await import("@/lib/azure-minimax");
+    expect(minimaxBase("https://vueio-ai-9193.cognitiveservices.azure.com/")).toBe("https://vueio-ai-9193.services.ai.azure.com/providers/falai/v1/minimax/h3-max");
+    expect(minimaxBase("https://gateway.azure-api.net/ai")).toBeNull();
+    expect([minimaxSeconds(0.5), minimaxSeconds(4.24), minimaxSeconds(40)]).toEqual([2, 4.2, 15]);
+    const body = minimaxRequest("minimax-h3-max", { prompt: "x".repeat(3000), image: Buffer.from("jpg"), video: Buffer.from("mp4"), seconds: 4.2, resolution: "768P", aspect: "9:16" });
+    expect(body).toEqual({
+      model: "minimax-h3-max",
+      prompt: "x".repeat(2500),
+      prompt_expansion_mode: "disabled",
+      reference_image_urls: [`data:image/jpeg;base64,${Buffer.from("jpg").toString("base64")}`],
+      reference_video_urls: [`data:video/mp4;base64,${Buffer.from("mp4").toString("base64")}`],
+      duration: 4.2,
+      resolution: "768P",
+      aspect_ratio: "9:16",
+    });
   });
 });
 
@@ -330,7 +382,7 @@ describe("Motion Studio availability", () => {
     for (const [capabilities, want] of cases) {
       resetEngineCapabilities();
       vi.stubGlobal("fetch", vi.fn(async (u: string) => (String(u).endsWith("/v1/info") ? Response.json({ profile: "full", capabilities }) : new Response("{}", { status: 404 }))));
-      expect(await motionAvailability()).toEqual(want);
+      expect(await motionAvailability()).toEqual({ ...want, fast: false }); // no Azure Foundry resource in tests
     }
   });
 });
@@ -481,6 +533,46 @@ describe.skipIf(!hasFfmpeg)("Motion Studio runs", () => {
       const f = fileOf(user, r.saved[0]);
       expect(probe(f, "stream=width,height", ["-select_streams", "v:0"])).toBe("1080,1920");
       expect(meanVolume(f)).toBeGreaterThan(-40); // the clip's own tone, not silence
+    });
+  });
+
+  it("films on Motion Fast when only Azure is connected, keeping the clip's own sound", { timeout: 180_000 }, async () => {
+    const m = media();
+    const { asUser } = await import("@/lib/db");
+    const { storeFile } = await import("@/lib/media");
+    const { runMotion } = await import("@/lib/motion-studio");
+    const user = "usr_motion_fast";
+    await asUser(user, async () => {
+      const hero = await storeFile(user, { name: "hero.png", type: "image/png", bytes: m.png });
+      const dance = await storeFile(user, { name: "dance.mp4", type: "video/mp4", bytes: m.dance });
+      const req = cleanMotionRequest({ workflow: "transfer", quality: "standard", characters: [{ mediaId: hero.id }], clips: [{ mediaId: dance.id, start: 0.5, length: 3.5, character: 0 }], frame: "9:16" });
+      expect(planMotion(req, FAST)).toMatchObject({ engine: "fast", credits: 4 * MOTION_RATES.fast.standard, problems: [] });
+      const shots: { seconds: number; resolution: string; aspect: string; prompt: string; jpeg: boolean; mp4: boolean }[] = [];
+      const r = await runMotion(user, req, {
+        say: () => {},
+        refund: async () => {},
+        avail: FAST,
+        deps: {
+          fast: async (o) => {
+            shots.push({ seconds: o.seconds, resolution: o.resolution, aspect: o.aspect, prompt: o.prompt, jpeg: o.image.subarray(0, 2).equals(Buffer.from([0xff, 0xd8])), mp4: o.video.subarray(4, 8).toString() === "ftyp" });
+            return m.cloud;
+          },
+          edit: async () => {
+            throw new Error("the GPU engine must not be called");
+          },
+          predict: async () => {
+            throw new Error("the cloud must not be called");
+          },
+        },
+      });
+      expect(shots).toHaveLength(1);
+      expect(shots[0]).toMatchObject({ resolution: "768P", aspect: "9:16", jpeg: true, mp4: true });
+      expect(shots[0].seconds).toBeCloseTo(3.5, 1);
+      expect(shots[0].prompt.startsWith("The character from reference image 1")).toBe(true);
+      expect(r.saved.map((x) => x.name)).toEqual(["motion-transfer-1-dance.mp4"]);
+      const f = fileOf(user, r.saved[0]);
+      expect(probe(f, "stream=width,height", ["-select_streams", "v:0"])).toBe("1080,1920");
+      expect(meanVolume(f)).toBeGreaterThan(-40); // the clip's own tone
     });
   });
 
