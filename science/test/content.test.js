@@ -9,8 +9,8 @@ test('twelve modules cover every content TEKS', () => {
 
 for (const m of modules) test(`${m.id} ${m.title}: complete and well formed`, () => {
   assert.equal(m.video.length, 8); assert.equal(m.reading.length, 5);
-  assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.final.length, 4);
-  for (const key of ['quiz', 'test', 'final']) {
+  assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.exam.length, 12); assert.equal(m.final.length, 4);
+  for (const key of ['quiz', 'test', 'exam', 'final']) {
     const qs = m[key], covered = new Set(qs.map(q => q.teks));
     for (const q of qs) {
       assert.ok(m.teks.includes(q.teks), `${key}: ${q.teks} is not taught here`);
@@ -35,13 +35,13 @@ test('every science practice and recurring theme is taught', () => {
 });
 
 test('no question is repeated anywhere', () => {
-  const stems = modules.flatMap(m => [...m.quiz, ...m.test, ...m.final]).map(q => q.stem + q.choices[0]);
+  const stems = modules.flatMap(m => [...m.quiz, ...m.test, ...m.exam, ...m.final]).map(q => q.stem + q.choices[0]);
   assert.equal(new Set(stems).size, stems.length);
   assert.equal(questionsFor('final').length, 48);
 });
 
 test('the longest choice is not a reliable hint', () => {
-  const mcs = modules.flatMap(m => [...m.quiz, ...m.test, ...m.final]).filter(q => q.type === 'mc');
+  const mcs = modules.flatMap(m => [...m.quiz, ...m.test, ...m.exam, ...m.final]).filter(q => q.type === 'mc');
   const hint = mcs.filter(q => q.choices.slice(1).every(c => c.length < q.choices[0].length));
   console.log(`correct answer is the longest: ${hint.length}/${mcs.length}`);
   assert.ok(hint.length / mcs.length < 0.5);

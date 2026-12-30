@@ -24,15 +24,15 @@ export function gradebook(db, cls, onlyStudent) {
     };
     const modules = course.modules.map(m => {
       const mine = attempts.get(`${s.id}|${m.id}`) ?? [], lab = labs.get(`${s.id}|${m.id}`), p = progress.get(`${s.id}|${m.id}`);
-      const quizzes = mine.filter(a => a.kind === 'quiz' && a.state === 'done'), test = mine.find(a => a.kind === 'test');
+      const quizzes = mine.filter(a => a.kind === 'quiz' && a.state === 'done'), test = mine.find(a => a.kind === 'test'), exam = mine.find(a => a.kind === 'exam');
       const best = quizzes.reduce((b, a) => (!b || a.points / a.max > b.points / b.max ? a : b), null);
       if (quizzes.length) forStandards.push(quizzes.at(-1));
-      if (test?.state === 'done') forStandards.push(test);
+      for (const a of [test, exam]) if (a?.state === 'done') forStandards.push(a);
       const rubric = lab?.rubric ? JSON.parse(lab.rubric) : null;
       const cells = {
         quiz: cell(m.id, 'quiz', best && pct(best.points, best.max), best ? 'done' : mine.some(a => a.kind === 'quiz') ? 'open' : 'none', { tries: quizzes.length, attempt: quizzes.at(-1)?.id, doneAt: quizzes[0]?.submitted ?? null }),
         lab: cell(m.id, 'lab', lab?.state === 'scored' ? pct(Object.values(rubric).reduce((a, b) => a + b, 0), course.rubric.length * 4) : null, lab?.state ?? 'none', { submitted: lab?.submitted, doneAt: lab?.first_submitted ?? null }),
-        test: cell(m.id, 'test', test?.state === 'done' ? pct(test.points, test.max) : null, test?.state ?? 'none', { attempt: test?.id, doneAt: test?.submitted ?? null }),
+        ...Object.fromEntries([['test', test], ['exam', exam]].map(([k, a]) => [k, cell(m.id, k, a?.state === 'done' ? pct(a.points, a.max) : null, a?.state ?? 'none', { attempt: a?.id, doneAt: a?.submitted ?? null })])),
       };
       return { id: m.id, video: p?.video ?? 0, reading: !!p?.reading, explore: !!p?.explore, videoAt: p?.video_at ?? null, readingAt: p?.reading_at ?? null, exploreAt: p?.explore_at ?? null, ...cells, grade: moduleGrade(Object.fromEntries(KINDS.map(k => [k, cells[k].score])), set.weights) };
     });
@@ -51,7 +51,7 @@ export function classStandards(course, students) {
   });
 }
 
-export const WORK = ['video', 'explore', 'reading', 'lab', 'quiz', 'test']; // the steps of a module, in order
+export const WORK = ['video', 'explore', 'reading', 'lab', 'quiz', 'test', 'exam']; // the steps of a module, in order
 /** Where one student stands on one assignment. A lab counts from the first time it was handed in, so a lab sent back for changes is not late. */
 export function workStatus(a, s, now) {
   const m = a.kind === 'final' ? null : s.modules.find(x => x.id === a.module_id), cell = m ? m[a.kind] : s.final; let done, at;

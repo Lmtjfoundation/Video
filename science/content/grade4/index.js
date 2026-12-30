@@ -3,6 +3,7 @@ import { teks, strands, practices } from './teks.js';
 import { official } from './official.js';
 import { scopes } from './scopes.js';
 import { checks } from './checks.js';
+import { exam } from './exam.js';
 import { more, moreCodes as codes } from './more.js';
 import { deeper } from './deeper.js';
 import m01 from './m01.js'; import m02 from './m02.js'; import m03 from './m03.js';
@@ -12,7 +13,7 @@ import m10 from './m10.js'; import m11 from './m11.js'; import m12 from './m12.j
 
 export const course = build({
   id: 'grade4', title: 'Grade 4 Science', label: 'Grade 4', rule: '§112.6', review: 'https://im.tea.texas.gov/sites/default/files/2024-12/STEMscopes%20Grade%204.pdf',
-  modules: [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12], checks, more, codes, deeper, teks, official, scopes, strands, practices,
+  modules: [m01, m02, m03, m04, m05, m06, m07, m08, m09, m10, m11, m12], exam, checks, more, codes, deeper, teks, official, scopes, strands, practices,
   // Organizations with free, reliable material for checking or going further.
   furtherReading: [
     ['Texas Education Agency: science standards', 'https://tea.texas.gov/academics/subject-areas/science'],

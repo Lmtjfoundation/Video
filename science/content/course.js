@@ -10,12 +10,12 @@ const rubric = [
   ['reasoning', 'Reasoning', 'Science ideas and vocabulary explain why the evidence fits.'],
 ];
 /** `codes` says which practice standards each part of "Go further" teaches. */
-export function build({ id, modules, checks, more, codes, deeper = {}, ...rest }) {
+export function build({ id, modules, exam, checks, more, codes, deeper = {}, ...rest }) {
   const pauses = pausesOf(id), list = modules.map(m => ({
-    ...m, media: `/media/${id}/${m.id}`, video: [...m.video, ...(deeper[m.id] ?? [])], checks: checks[m.id], pauses: pauses[m.id] ?? [],
+    ...m, media: `/media/${id}/${m.id}`, video: [...m.video, ...(deeper[m.id] ?? [])], checks: checks[m.id], exam: exam[m.id], pauses: pauses[m.id] ?? [],
     more: { ...more[m.id], codes: { ...codes, theme: [more[m.id].theme[0]] } },
   }));
-  /** Every question in an assessment. `key` is 'quiz', 'test' or 'final'. */
+  /** Every question in an assessment. `key` is 'quiz', 'test', 'exam' (the module's final test) or 'final' (the course final exam). */
   const questionsFor = (moduleId, key) => (moduleId === 'final' ? list.flatMap(m => m.final) : list.find(m => m.id === moduleId)?.[key] ?? null);
   return { rubric, ...rest, id, modules: list, questionsFor };
 }

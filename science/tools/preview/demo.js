@@ -19,7 +19,7 @@ await send('teacher', 'POST', '/signup', { setupCode: 'PREVIEW', name: 'Sample T
 clock = -9 * DAY; const cls = await send('teacher', 'POST', '/t/classes', { name: 'Sample class' });
 const { cards } = await send('teacher', 'POST', `/t/classes/${cls.id}/students`, { students: ['Ana', 'Ben', 'Cruz', 'Dia', 'Eli', 'Faith'].map(n => ({ name: `${n} (sample)` })), kind: 'words' });
 const at = days => new Date(new Date(Date.now() + days * DAY).setHours(15, 30, 0, 0)).toISOString(), set = (module, kinds, due, note = '') => send('teacher', 'POST', `/t/classes/${cls.id}/assignments`, { module, kinds, due: at(due), note, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-await set('m01', ['video', 'explore', 'reading', 'lab', 'quiz', 'test'], -3);
+await set('m01', ['video', 'explore', 'reading', 'lab', 'quiz', 'test'], -3); await set('m01', ['exam'], -1);
 const solve = (a, id, kind, wrong) => a.questions.map((q, n) => { if (n < wrong) return q.type === 'order' ? q.choices.map((_, i) => i) : [0]; const src = questionsFor(id, kind).find(s => s.stem === q.stem); return src.correct.map(i => q.choices.indexOf(src.choices[i])); });
 const work = async (who, id, kind, wrong) => { const a = await send(who, 'POST', `/modules/${id}/attempts`, { kind }); await send(who, 'POST', `/attempts/${a.id}/submit`, { answers: solve(a, id, kind, wrong) }); };
 for (const [i, c] of cards.entries()) {
@@ -27,10 +27,11 @@ for (const [i, c] of cards.entries()) {
   if (i === 5) continue; // one student has not started
   await send(who, 'PUT', '/modules/m01/progress', { video: 1, reading: true, explore: true });
   clock = -4 * DAY; await work(who, 'm01', 'quiz', [1, 2, 0, 3, 5][i]); if (i < 4) await work(who, 'm01', 'test', [1, 3, 0, 4][i]);
+  if (i < 3) { clock = -2 * DAY; await work(who, 'm01', 'exam', [1, 2, 0][i]); clock = -4 * DAY; }
   if (i < 4) await send(who, 'PUT', '/modules/m01/lab', { submit: true, data: { table: Array(8).fill(Array(8).fill('sample')), claim: 'Sample claim: each object has its own set of properties.', evidence: 'Sample evidence: the steel clip was pulled by the magnet, and the foil was not.', reasoning: 'Sample reasoning: magnetism is a property that I can test.' } });
   if (i < 2) { clock = -3 * DAY; await send('teacher', 'POST', `/t/students/${c.id}/labs/m01`, { rubric: { data: 4, claim: 4 - i, evidence: 3, reasoning: 3 + (i === 0) }, feedback: i ? 'Tell me which test showed you that.' : 'Clear evidence. Nice work.' }); }
 }
-clock = -1 * DAY; await set('m02', ['video', 'explore', 'reading', 'quiz'], 2, 'Watch the video before class.'); await set('m02', ['lab', 'test'], 5);
+clock = -1 * DAY; await set('m02', ['video', 'explore', 'reading', 'quiz'], 2, 'Watch the video before class.'); await set('m02', ['lab', 'test'], 5); await set('m02', ['exam'], 8);
 await send('s0', 'PUT', '/modules/m02/progress', { video: 1 });
 clock = 0; token.student = token.s0;
 

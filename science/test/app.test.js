@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { finish, setup, solve } from './help.js';
-import { average, courseGrade, makePaper, mark, markOne, moduleGrade } from '../server/grading.js';
+import { average, courseGrade, makePaper, mark, markOne, moduleGrade, settingsOf } from '../server/grading.js';
 import { csv } from '../server/sheets.js';
 import { modules, questionsFor } from '../content/grade4/index.js';
 
@@ -12,7 +12,7 @@ test('scoring: single, choose-all and ordering questions', () => {
   assert.deepEqual([[3, 1, 0, 2], [1, 3, 0, 2], [1, 0, 3, 2], [3, 1]].map(a => markOne(order, a)), [1, 0.5, 0, 0]);
 });
 test('every question in the course can be answered correctly after shuffling', () => {
-  for (const m of [...modules.map(x => x.id), 'final']) for (const k of m === 'final' ? ['final'] : ['quiz', 'test']) { const paper = makePaper(questionsFor(m, k)), r = mark(paper, paper.map(q => q.correct)); assert.equal(r.points, r.max); assert.ok(paper.filter(q => q.type === 'order').every(q => q.correct.some((c, i) => c !== i))); }
+  for (const m of [...modules.map(x => x.id), 'final']) for (const k of m === 'final' ? ['final'] : ['quiz', 'test', 'exam']) { const paper = makePaper(questionsFor(m, k)), r = mark(paper, paper.map(q => q.correct)); assert.equal(r.points, r.max); assert.ok(paper.filter(q => q.type === 'order').every(q => q.correct.some((c, i) => c !== i))); }
 });
 test('averages leave out missing work and use the weights', () => {
   const w = { quiz: 20, lab: 30, test: 50 };
@@ -114,4 +114,24 @@ test('deleting a student removes all of their work', async t => {
 });
 test('video files can be read in parts', async t => {
   const x = await setup(t), r = await fetch(`${x.base}/media/grade4/m01.mp4`, { headers: { range: 'bytes=0-99' } }); assert.equal(r.status, 206); assert.equal((await r.arrayBuffer()).byteLength, 100); assert.match(r.headers.get('content-range'), /^bytes 0-99\/\d+$/);
+});
+
+test('final test: every module has one, it opens after the test, and it has its own grade, answers and new try', async t => {
+  const x = await setup(t), tc = await x.teacher(), { cls, cards } = await x.roster(tc), s = await x.student(cls, cards[0]), start = () => s.post('/api/modules/m01/attempts', { kind: 'exam' }), at = `/api/t/classes/${cls.id}`;
+  const lesson = (await s.get('/api/modules/m01')).body; assert.equal(lesson.counts.exam, 12); for (const k of ['quiz', 'test', 'exam', 'final']) assert.equal(lesson[k], undefined, `${k} questions reach the browser`);
+  assert.equal((await start()).status, 403); await finish(s, 'm01', 'quiz'); assert.equal((await start()).status, 403); const test1 = await finish(s, 'm01', 'test');
+  const r = await finish(s, 'm01', 'exam'); assert.equal(r.points, 12); assert.equal(r.max, 12); assert.equal(r.reviewed, false); assert.equal((await start()).body.id, r.id, 'one try');
+  const seen = async id => (await s.get(`/api/attempts/${id}`)).body.reviewed; await tc.patch(at, { released: ['m01'] }); assert.equal(await seen(test1.id), true); assert.equal(await seen(r.id), false);
+  await tc.patch(at, { released: ['m01', 'm01:exam', 'm99:exam'] }); assert.equal(await seen(r.id), true); assert.deepEqual((await tc.get(at)).body.settings.released, ['m01', 'm01:exam']);
+  await tc.post(`/api/t/students/${cards[0].id}/reopen`, { module: 'm01', kind: 'exam' }); const m = (await s.get('/api/course')).body.modules[0]; assert.equal(m.exam.state, 'none'); assert.equal(m.test.state, 'done');
+  const csv = (await tc.get(`${at}/grades.csv`)).body.toString(); assert.match(csv, /M1 Quiz,M1 Lab,M1 Test,M1 Final test/);
+});
+test('a test graded on paper opens the final test, and a final test can have a due date', async t => {
+  const x = await setup(t), tc = await x.teacher(), { cls, cards } = await x.roster(tc), s = await x.student(cls, cards[0]);
+  await tc.put(`/api/t/students/${cards[0].id}/grade`, { module: 'm01', kind: 'test', score: 88, note: 'Taken on paper' }); assert.equal((await s.post('/api/modules/m01/attempts', { kind: 'exam' })).status, 200);
+  assert.equal((await tc.post(`/api/t/classes/${cls.id}/assignments`, { module: 'm01', kinds: ['exam'], due: new Date(Date.now() + 9e7).toISOString() })).status, 200); assert.equal((await s.get('/api/course')).body.assignments[0].kind, 'exam');
+});
+test('a class with older weights keeps their balance when the final test is added', () => {
+  const w = weights => settingsOf({ settings: JSON.stringify({ weights }) }).weights, sum = o => Object.values(o).reduce((a, b) => a + b, 0);
+  assert.deepEqual(w(undefined), { quiz: 15, lab: 25, test: 30, exam: 30 }); assert.deepEqual(w({ quiz: 20, lab: 30, test: 50 }), { quiz: 14, lab: 21, test: 35, exam: 30 }); assert.equal(sum(w({ quiz: 33, lab: 33, test: 34 })), 100); assert.equal(w({ quiz: 10, lab: 20, test: 70, exam: 0 }).exam, 0);
 });

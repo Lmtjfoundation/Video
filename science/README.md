@@ -6,7 +6,7 @@ It was made for one classroom. It is not for sale.
 
 ## What is in it
 
-Twelve modules. Each one has six parts:
+Twelve modules. Each one has seven parts:
 
 | Part | What the student does | 5E step |
 | --- | --- | --- |
@@ -16,8 +16,9 @@ Twelve modules. Each one has six parts:
 | Lab | A hands-on investigation: data table, claim, evidence, reasoning | Elaborate |
 | Quiz | 8 questions, as many tries as needed, best score counts | Evaluate |
 | Test | 10 questions, one try, answers shown when the teacher releases them | Evaluate |
+| Final test | 12 new questions on the whole module, one try. It opens after the test. Its answers are shown separately | Evaluate |
 
-There is also a 48-question final exam.
+There is also a 48-question course final exam. Module grades start at quiz 15%, lab 25%, test 30% and final test 30%. The teacher can change this.
 
 **Teacher tools:** gradebook, assignments with due dates, questions for the whole class, lab scoring, results by standard, a curriculum page with the official TEKS wording, login cards to print, and grade downloads (Excel and CSV).
 

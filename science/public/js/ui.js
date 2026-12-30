@@ -23,7 +23,7 @@ export const svg = (d, { size = 24, label, fill: f = 'none', stroke = 'currentCo
 };
 export const I = {
   video: 'M7 4.500v15l13-7.500z', reading: 'M12 6.500C10 5 7 4.500 3.500 4.500v13.500c3.500 0 6.500.5 8.500 2 2-1.500 5-2 8.500-2V4.500C17 4.500 14 5 12 6.500zm0 0V20', lab: 'M9 3h6M10 3v6l-5.500 9.500A1.700 1.700 0 0 0 6 21h12a1.700 1.700 0 0 0 1.500-2.500L14 9V3M7.300 14.500h9.400',
-  quiz: 'M5 4h14v16H5zM8.500 9l1.500 1.500L12.500 8M8.500 15l1.500 1.500 2.500-2.500M15 9.500h1.500M15 15.500h1.500', test: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', check: 'M5 12.500l4.500 4.500L19 7.500', cross: 'M6 6l12 12M18 6L6 18', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
+  quiz: 'M5 4h14v16H5zM8.500 9l1.500 1.500L12.500 8M8.500 15l1.500 1.500 2.500-2.500M15 9.500h1.500M15 15.500h1.500', test: 'M4 20l1-4L16 5l3 3L8 19zM14 7l3 3', exam: 'M12 3a5.500 5.500 0 1 0 0 11a5.500 5.500 0 0 0 0-11zM8.500 13L7 21l5-2.500 5 2.500-1.500-8M9.800 8.500l1.600 1.600 2.900-3', check: 'M5 12.500l4.500 4.500L19 7.500', cross: 'M6 6l12 12M18 6L6 18', lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   sound: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM15.500 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11', mute: 'M4 9.500v5h3.500L12 18.500v-13L7.500 9.500zM16 9.500l5 5M21 9.500l-5 5', print: 'M7 9V4h10v5M7 17H4V9h16v8h-3M7 14h10v6H7z', back: 'M14 6l-6 6 6 6', next: 'M10 6l6 6-6 6', stop: 'M7 7h10v10H7z', explore: 'M10.5 4a6.500 6.500 0 1 0 0 13 6.500 6.500 0 0 0 0-13zM15.500 15.500L20.500 20.500M8 10.500h5M10.500 8v5', bell: 'M6 16.500c1.500-1.800 1.500-3.500 1.500-6a4.500 4.500 0 0 1 9 0c0 2.500 0 4.200 1.500 6zM10.500 19.500h3', clock: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 8v4.500l3 2',
   down: 'M12 4v11M7.500 11l4.500 4.500 4.500-4.500M5 20h14',
 };
@@ -86,7 +86,7 @@ export const score = n => (n == null ? '–' : `${Math.round(n)}%`);
 export const when = iso => { if (!iso) return 'Never'; const d = new Date(iso), days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(d).setHours(0, 0, 0, 0)) / 864e5); return days <= 0 ? 'Today' : days === 1 ? 'Yesterday' : days < 7 ? `${days} days ago` : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
 export const dataTable = t => h('div.scroll', h('table.data', h('thead', h('tr', t.cols.map(c => h('th', { scope: 'col' }, c)))), h('tbody', t.rows.map(r => h('tr', [].concat(r).map((c, i) => h(i ? 'td' : 'th', i ? {} : { scope: 'row' }, c)))))));
 
-export const STEP = { video: 'Watch', explore: 'Explore', reading: 'Read', lab: 'Lab', quiz: 'Quiz', test: 'Test', final: 'Final exam' };
+export const STEP = { video: 'Watch', explore: 'Explore', reading: 'Read', lab: 'Lab', quiz: 'Quiz', test: 'Test', exam: 'Final test', final: 'Course final exam' };
 export const listOf = a => (a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`);
 /** A due date in plain words, in the time zone of this device. */
 export function due(iso) {

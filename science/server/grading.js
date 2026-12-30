@@ -1,9 +1,11 @@
 // Scoring and grade rules. Nothing here touches the database.
 import { randomInt } from 'node:crypto';
 
-export const KINDS = ['quiz', 'lab', 'test'];
-export const DEFAULTS = { weights: { quiz: 20, lab: 30, test: 50 }, finalWeight: 20, finalOpen: false, closed: [], released: [], scopes: {} };
-export const settingsOf = row => { const s = JSON.parse(row.settings || '{}'); return { ...DEFAULTS, ...s, weights: { ...DEFAULTS.weights, ...s.weights } }; };
+export const KINDS = ['quiz', 'lab', 'test', 'exam']; // 'exam' is the final test of one module; 'final' is the exam for the whole course
+export const DEFAULTS = { weights: { quiz: 15, lab: 25, test: 30, exam: 30 }, finalWeight: 20, finalOpen: false, closed: [], released: [], scopes: {} };
+// Classes made before modules had a final test keep the balance their teacher chose, in the 70% that is left.
+const weightsOf = w => { if (!w || w.exam != null) return { ...DEFAULTS.weights, ...w }; const quiz = Math.round(w.quiz * 0.7), lab = Math.round(w.lab * 0.7); return { quiz, lab, test: 70 - quiz - lab, exam: 30 }; };
+export const settingsOf = row => { const s = JSON.parse(row.settings || '{}'); return { ...DEFAULTS, ...s, weights: weightsOf(s.weights) }; };
 
 const shuffle = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
@@ -52,7 +54,7 @@ export function average(parts) {
 export const moduleGrade = (cells, weights) => average(KINDS.map(k => [cells[k], weights[k]]));
 export const courseGrade = (moduleGrades, final, finalWeight) => average([[average(moduleGrades.map(g => [g, 1])), 100 - finalWeight], [final, finalWeight]]);
 
-/** Points by standard. Tests and the final count; quiz answers stand in until there is a test answer. */
+/** Points by standard. Tests and final tests count; quiz answers stand in until there is a test answer. */
 export function byStandard(attempts) {
   const sum = {}, quiz = {};
   for (const a of attempts) {

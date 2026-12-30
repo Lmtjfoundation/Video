@@ -1,12 +1,12 @@
 // Student updates: the bell, and questions the teacher puts to the whole class.
 import { api, cast, chime, due, fill, h, icon, listOf, say, toast } from './ui.js';
 
-const NOUN = { video: 'video', explore: 'activity', reading: 'reading', lab: 'lab', quiz: 'quiz', test: 'test' };
-const text = n => { const parts = listOf((n.kinds ?? []).map(k => NOUN[k])), what = n.module === 'final' ? 'the final exam' : `${parts} for ${n.title}`; return {
+const NOUN = { video: 'video', explore: 'activity', reading: 'reading', lab: 'lab', quiz: 'quiz', test: 'test', exam: 'final test' };
+const text = n => { const parts = listOf((n.kinds ?? []).map(k => NOUN[k])), what = n.module === 'final' ? 'the course final exam' : `${parts} for ${n.title}`; return {
   assigned: () => [`New work: ${what}`, `Due ${due(n.due)}.${n.note ? ` ${n.note}` : ''}`], moved: () => [`New due date: ${what}`, `Now due ${due(n.due)}.${n.note ? ` ${n.note}` : ''}`], removed: () => [`No longer assigned: ${what}`, 'You do not have to do this now.'],
-  scored: () => [`Your lab was scored: ${n.title}`, 'Open it to see your points and any note.'], returned: () => [`Your lab was sent back: ${n.title}`, 'Read the note, fix it, and hand it in again.'], answers: () => [`Test answers are ready: ${n.title}`, 'Look over what you got right and what to review.'],
-  reopened: () => [`You can take this again: ${n.title}`, 'Your teacher opened a new try.'], grade: () => [`Your teacher changed a grade: ${n.title}`, 'See the note on your grades page.'] }[n.type]?.() ?? [n.title, '']; };
-const href = n => (n.type === 'grade' ? '/grades' : n.type === 'removed' ? '/' : n.module === 'final' ? '/final' : n.type === 'scored' || n.type === 'returned' ? `/m/${n.module}/lab` : n.type === 'answers' || n.type === 'reopened' ? `/m/${n.module}/test` : `/m/${n.module}/${n.kinds?.[0] ?? ''}`);
+  scored: () => [`Your lab was scored: ${n.title}`, 'Open it to see your points and any note.'], returned: () => [`Your lab was sent back: ${n.title}`, 'Read the note, fix it, and hand it in again.'], answers: () => [`${n.kind === 'exam' ? 'Final test' : n.kind === 'final' ? 'Exam' : 'Test'} answers are ready: ${n.title}`, 'Look over what you got right and what to review.'],
+  reopened: () => [`You can take ${n.kind === 'exam' ? 'the final test' : n.kind === 'final' ? 'this' : 'the test'} again: ${n.title}`, 'Your teacher opened a new try.'], grade: () => [`Your teacher changed a grade: ${n.title}`, 'See the note on your grades page.'] }[n.type]?.() ?? [n.title, '']; };
+const href = n => (n.type === 'grade' ? '/grades' : n.type === 'removed' ? '/' : n.module === 'final' ? '/final' : n.type === 'scored' || n.type === 'returned' ? `/m/${n.module}/lab` : n.type === 'answers' || n.type === 'reopened' ? `/m/${n.module}/${n.kind ?? 'test'}` : `/m/${n.module}/${n.kinds?.[0] ?? ''}`);
 
 let timer, state = { notices: [], unread: 0, live: null }, newest = null, put = null, key = '';
 export const bell = h('button.quiet.iconic.bell', { type: 'button', 'aria-haspopup': 'dialog', onclick: () => open() });

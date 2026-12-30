@@ -56,14 +56,17 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
       ? { ...result, reviewed: true, questions: paper.map((q, i) => ({ type: q.type, stem: q.stem, choices: q.choices, table: q.table, correct: q.correct, why: q.why, teks: q.teks, mark: marks[i] })) }
       : { ...result, reviewed: false, questions: [] };
   };
-  const studentSees = (a, cls) => viewAttempt(a, a.kind === 'quiz' || settingsOf(cls).released.includes(a.module_id));
+  const releaseKey = a => (a.kind === 'exam' ? `${a.module_id}:exam` : a.module_id); // test answers can be shown before the final test, whose answers are shown separately
+  const studentSees = (a, cls) => viewAttempt(a, a.kind === 'quiz' || settingsOf(cls).released.includes(releaseKey(a)));
+  const finished = (student, moduleId, kind) => db.one("SELECT 1 FROM attempts WHERE student_id = ? AND module_id = ? AND kind = ? AND state = 'done' AND void = 0", student.id, moduleId, kind) || db.one('SELECT 1 FROM overrides WHERE student_id = ? AND module_id = ? AND kind = ?', student.id, moduleId, kind); // online, or graded by hand
   const beginAttempt = (student, cls, moduleId, kind) => db.tx(() => {
     const set = settingsOf(cls), course = courseOf(cls);
-    if (moduleId === 'final') { if (kind !== 'final') no(400, 'Unknown assessment.'); } else { openModule(cls, moduleId); if (kind !== 'quiz' && kind !== 'test') no(400, 'Unknown assessment.'); }
+    if (moduleId === 'final') { if (kind !== 'final') no(400, 'Unknown assessment.'); } else { openModule(cls, moduleId); if (!['quiz', 'test', 'exam'].includes(kind)) no(400, 'Unknown assessment.'); }
     const live = db.one(`SELECT * FROM attempts WHERE student_id = ? AND module_id = ? AND kind = ? AND void = 0 ${kind === 'quiz' ? "AND state = 'open'" : ''}`, student.id, moduleId, kind);
     if (live) return live;
-    if (kind === 'final' && !set.finalOpen) no(403, 'Your teacher has not opened the final exam yet.');
-    if (kind === 'test' && !db.one("SELECT 1 FROM attempts WHERE student_id = ? AND module_id = ? AND kind = 'quiz' AND state = 'done'", student.id, moduleId)) no(403, 'Finish the quiz first. Then the test opens.');
+    if (kind === 'final' && !set.finalOpen) no(403, 'Your teacher has not opened the course final exam yet.');
+    if (kind === 'test' && !finished(student, moduleId, 'quiz')) no(403, 'Finish the quiz first. Then the test opens.');
+    if (kind === 'exam' && !finished(student, moduleId, 'test')) no(403, 'Finish the test first. Then the final test opens.');
     const paper = makePaper(course.questionsFor(moduleId, kind));
     const { lastInsertRowid } = db.run('INSERT INTO attempts (student_id, module_id, kind, paper, answers, started) VALUES (?, ?, ?, ?, ?, ?)', student.id, moduleId, kind, JSON.stringify(paper), JSON.stringify(paper.map(() => [])), iso());
     return db.one('SELECT * FROM attempts WHERE id = ?', lastInsertRowid);
@@ -77,7 +80,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   /* ---- assignments and updates ---- */
   const tell = (studentIds, type, data = {}) => { for (const id of studentIds) { db.run('INSERT INTO notices (student_id, type, data, created) VALUES (?, ?, ?, ?)', id, type, JSON.stringify(data), iso()); db.run('DELETE FROM notices WHERE student_id = ? AND id NOT IN (SELECT id FROM notices WHERE student_id = ? ORDER BY id DESC LIMIT 50)', id, id); } };
   const everyone = cls => db.all('SELECT id FROM students WHERE class_id = ?', cls.id).map(s => s.id);
-  const titleOf = (cls, id) => (id === 'final' ? 'Final exam' : moduleOf(cls, id).title);
+  const titleOf = (cls, id) => (id === 'final' ? 'Course final exam' : moduleOf(cls, id).title);
   const assigned = cls => db.all('SELECT * FROM assignments WHERE class_id = ? ORDER BY due, module_id, id', cls.id);
   const dueOf = v => { const d = new Date(String(v ?? '')); if (Number.isNaN(d.getTime())) no(400, 'Choose a due date and time.'); if (d <= now()) no(400, 'That time has already passed. Choose a later due date.'); if (d - now() > 400 * 864e5) no(400, 'Choose a due date within the next year.'); return d.toISOString(); };
   const saveSettings = (cls, set) => db.run('UPDATE classes SET settings = ? WHERE id = ?', JSON.stringify(set), cls.id);
@@ -135,7 +138,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   const scopeOf = (course, set, id) => set.scopes?.[id] ?? { name: course.scopes[id], url: '', suggested: true }; // the teacher's own choice, or the matching name
   const curriculum = (course, set) => ({
     title: course.title, label: course.label, rule: course.rule, review: course.review, strands: course.strands, scopes: Object.fromEntries(course.modules.map(m => [m.id, scopeOf(course, set, m.id)])),
-    modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, more: { model: m.more.model.name, build: m.more.build.title, person: m.more.person.name, job: m.more.job.name, codes: [...new Set(Object.values(m.more.codes).flat())].sort().map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), final: n('final') }; }),
+    modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, more: { model: m.more.model.name, build: m.more.build.title, person: m.more.person.name, job: m.more.job.name, codes: [...new Set(Object.values(m.more.codes).flat())].sort().map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), exam: n('exam'), final: n('final') }; }),
   });
   on('GET', '/curriculum', 'student', ({ who }) => { const cls = classOf(who.user); return curriculum(courseOf(cls), settingsOf(cls)); });
   on('GET', '/t/classes/:id/curriculum', 'teacher', ({ who, p }) => { const cls = myClass(who.user, p.id); return curriculum(courseOf(cls), settingsOf(cls)); });
@@ -149,9 +152,9 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   });
   on('GET', '/modules/:id', 'student', ({ who, p }) => {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), m = openModule(cls, p.id), [s] = gradebook(db, cls, who.user);
-    const { quiz, test, final, video, ...lesson } = m, due = Object.fromEntries(assigned(cls).filter(a => a.module_id === p.id).map(a => [a.kind, { due: a.due, note: a.note, ...workStatus(a, s, iso()) }])), { teacherNote, ...lab } = m.lab, row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', who.user.id, m.id);
+    const { quiz, test, exam, final, video, ...lesson } = m, due = Object.fromEntries(assigned(cls).filter(a => a.module_id === p.id).map(a => [a.kind, { due: a.due, note: a.note, ...workStatus(a, s, iso()) }])), { teacherNote, ...lab } = m.lab, row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', who.user.id, m.id);
     return {
-      ...lesson, checks: m.checks.slice(0, 2), lab, due, scope: scopeOf(course, set, m.id), counts: { quiz: quiz.length, test: test.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
+      ...lesson, checks: m.checks.slice(0, 2), lab, due, scope: scopeOf(course, set, m.id), counts: { quiz: quiz.length, test: test.length, exam: exam.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
       transcript: [m.hook, ...video, m.recap], work: forStudent(s, set, course).modules.find(x => x.id === m.id),
       labWork: row ? { data: JSON.parse(row.data), state: row.state, feedback: row.state === 'draft' || row.state === 'submitted' ? '' : row.feedback, rubric: row.state === 'scored' ? JSON.parse(row.rubric) : null } : null,
     };
@@ -220,8 +223,8 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   });
   on('PATCH', '/t/classes/:id', 'teacher', ({ who, p, body }) => {
     const cls = myClass(who.user, p.id), set = settingsOf(cls), ids = courseOf(cls).modules.map(m => m.id), known = (v, extra = []) => [...new Set(v)].filter(x => [...ids, ...extra].includes(x));
-    if (body.weights) { const w = Object.fromEntries(KINDS.map(k => [k, num(body.weights[k], 0, 100, 'Each weight')])); if (Math.abs(w.quiz + w.lab + w.test - 100) > 0.01) no(400, 'The quiz, lab and test weights must add up to 100.'); set.weights = w; }
-    if (body.finalWeight != null) set.finalWeight = num(body.finalWeight, 0, 100, 'The final exam weight');
+    if (body.weights) { const w = Object.fromEntries(KINDS.map(k => [k, num(body.weights[k], 0, 100, 'Each weight')])); if (Math.abs(KINDS.reduce((a, k) => a + w[k], 0) - 100) > 0.01) no(400, 'The quiz, lab, test and final test weights must add up to 100.'); set.weights = w; }
+    if (body.finalWeight != null) set.finalWeight = num(body.finalWeight, 0, 100, 'The course final exam weight');
     if (typeof body.finalOpen === 'boolean') set.finalOpen = body.finalOpen;
     if (Array.isArray(body.closed)) set.closed = known(body.closed);
     if (body.scope) { // where this module lives in the teacher's own licensed STEMscopes account
@@ -229,9 +232,9 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
       if (url && !(URL.canParse(url) && new URL(url).protocol === 'https:')) no(400, 'Paste the whole link. It starts with https://');
       if (name || url) set.scopes[id] = { name, url }; else delete set.scopes[id];
     }
-    const shownBefore = set.released; if (Array.isArray(body.released)) set.released = known(body.released, ['final']);
+    const shownBefore = set.released; if (Array.isArray(body.released)) set.released = known(body.released, [...ids.map(x => `${x}:exam`), 'final']);
     db.run('UPDATE classes SET name = ?, settings = ? WHERE id = ?', body.name == null ? cls.name : text(body.name, 60, 'a class name'), JSON.stringify(set), cls.id);
-    for (const id of set.released.filter(x => !shownBefore.includes(x))) tell(db.all("SELECT DISTINCT a.student_id id FROM attempts a JOIN students s ON s.id = a.student_id WHERE s.class_id = ? AND a.module_id = ? AND a.kind <> 'quiz' AND a.state = 'done' AND a.void = 0", cls.id, id).map(r => r.id), 'answers', { module: id });
+    for (const key of set.released.filter(x => !shownBefore.includes(x))) { const [module, exam] = key.split(':'), kind = exam ?? (module === 'final' ? 'final' : 'test'); tell(db.all("SELECT DISTINCT a.student_id id FROM attempts a JOIN students s ON s.id = a.student_id WHERE s.class_id = ? AND a.module_id = ? AND a.kind = ? AND a.state = 'done' AND a.void = 0", cls.id, module, kind).map(r => r.id), 'answers', { module, kind }); }
     return { settings: set };
   });
   on('DELETE', '/t/classes/:id', 'teacher', ({ who, p, body }) => {
@@ -298,8 +301,8 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   });
   on('DELETE', '/t/students/:id/grade', 'teacher', ({ who, p, body }) => { const { student } = myStudent(who.user, p.id); db.run('DELETE FROM overrides WHERE student_id = ? AND module_id = ? AND kind = ?', student.id, String(body.module), String(body.kind)); return { ok: true }; });
   on('POST', '/t/students/:id/reopen', 'teacher', ({ who, p, body }) => { // the first try is kept in the database but no longer counts
-    const { student } = myStudent(who.user, p.id), r = db.run("UPDATE attempts SET void = 1 WHERE student_id = ? AND module_id = ? AND kind IN ('test', 'final') AND void = 0", student.id, String(body.module));
-    if (!r.changes) no(404, 'There is no test to reopen.'); tell([student.id], 'reopened', { module: String(body.module) }); return { ok: true };
+    const { student } = myStudent(who.user, p.id), module = String(body.module), kind = module === 'final' ? 'final' : body.kind === 'exam' ? 'exam' : 'test', r = db.run('UPDATE attempts SET void = 1 WHERE student_id = ? AND module_id = ? AND kind = ? AND void = 0', student.id, module, kind);
+    if (!r.changes) no(404, 'There is no test to reopen.'); tell([student.id], 'reopened', { module, kind }); return { ok: true };
   });
   /* ---- assignments ---- */
   const zone = tz => { try { new Intl.DateTimeFormat('en-US', { timeZone: String(tz) }); return String(tz); } catch { return null; } };
@@ -310,7 +313,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   on('POST', '/t/classes/:id/assignments', 'teacher', ({ who, p, body }) => db.tx(() => {
     const cls = myClass(who.user, p.id), set = settingsOf(cls), id = String(body.module), final = id === 'final'; if (!final) moduleOf(cls, id);
     const kinds = (final ? ['final'] : WORK).filter(k => Array.isArray(body.kinds) && body.kinds.includes(k)), due = dueOf(body.due), note = long(body.note, 300).trim(); if (!kinds.length) no(400, 'Choose at least one part to assign.');
-    const old = kinds.filter(k => db.one('SELECT 1 FROM assignments WHERE class_id = ? AND module_id = ? AND kind = ?', cls.id, id, k)); if (old.length) no(409, `Already assigned: ${old.map(k => ({ video: 'video', explore: 'explore', reading: 'reading', lab: 'lab', quiz: 'quiz', test: 'test', final: 'final exam' })[k]).join(', ')}. Change the due date in the list instead.`);
+    const old = kinds.filter(k => db.one('SELECT 1 FROM assignments WHERE class_id = ? AND module_id = ? AND kind = ?', cls.id, id, k)); if (old.length) no(409, `Already assigned: ${old.map(k => ({ video: 'video', explore: 'explore', reading: 'reading', lab: 'lab', quiz: 'quiz', test: 'test', exam: 'final test', final: 'course final exam' })[k]).join(', ')}. Change the due date in the list instead.`);
     for (const k of kinds) db.run('INSERT INTO assignments (class_id, module_id, kind, due, note, created) VALUES (?, ?, ?, ?, ?, ?)', cls.id, id, k, due, note, iso());
     if (final) set.finalOpen = true; else set.closed = set.closed.filter(x => x !== id); // assigned work has to be open
     set.tz = zone(body.tz) ?? set.tz; saveSettings(cls, set); tell(everyone(cls), 'assigned', { module: id, kinds, due, note }); return { ok: true };
@@ -337,27 +340,27 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   on('GET', '/t/courses', 'teacher', () => ({ courses: courseList }));
   on('GET', '/t/lessons/:course', 'teacher', ({ p }) => { const c = lessonsOf(p.course); return { id: c.id, title: c.title, label: c.label, modules: c.modules.map(outline), courses: courseList }; });
   on('GET', '/t/lessons/:course/:id', 'teacher', ({ p }) => { // lesson preview with the answer key
-    const course = lessonsOf(p.course); if (p.id === 'final') return { id: 'final', title: 'Final exam', courseTitle: course.title, questions: course.questionsFor('final') };
+    const course = lessonsOf(p.course); if (p.id === 'final') return { id: 'final', title: 'Course final exam', courseTitle: course.title, questions: course.questionsFor('final') };
     const m = course.modules.find(x => x.id === p.id) ?? no(404, 'That module was not found.');
     return { ...m, courseTitle: course.title, transcript: [m.hook, ...m.video, m.recap], rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])), practicesText: Object.fromEntries(m.lab.practices.map(t => [t, course.practices[t]])) };
   });
 
   const book = cls => {
-    const course = courseOf(cls), students = gradebook(db, cls), W = { quiz: 'Quiz', lab: 'Lab', test: 'Test' }, set = settingsOf(cls);
-    const grades = [['Student', 'Student ID', 'Username', 'Course grade', 'Final exam', ...course.modules.flatMap((m, i) => [`${i + 1}. ${m.title}`, ...KINDS.map(k => `M${i + 1} ${W[k]}`)])],
+    const course = courseOf(cls), students = gradebook(db, cls), W = { quiz: 'Quiz', lab: 'Lab', test: 'Test', exam: 'Final test' }, set = settingsOf(cls);
+    const grades = [['Student', 'Student ID', 'Username', 'Course grade', 'Course final exam', ...course.modules.flatMap((m, i) => [`${i + 1}. ${m.title}`, ...KINDS.map(k => `M${i + 1} ${W[k]}`)])],
       ...students.map(s => [s.name, s.localId, s.username, round1(s.grade), round1(s.final.score), ...s.modules.flatMap(m => [round1(m.grade), ...KINDS.map(k => round1(m[k].score))])])];
     const codes = Object.keys(course.teks), standards = [['Student', ...codes.map(c => `${c} (%)`)], ...students.map(s => [s.name, ...codes.map(c => (s.standards[c] ? round1(s.standards[c].points / s.standards[c].max * 100) : null))])];
     const said = { none: 'Not started', open: 'Started', done: 'Finished', draft: 'Started', submitted: 'Needs a score', returned: 'Sent back', scored: 'Scored' };
     const day = at => (at ? new Intl.DateTimeFormat('en-US', { timeZone: set.tz ?? 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\u202f/g, ' ') : null);
     const plan = new Map(assigned(cls).map(a => [`${a.module_id}|${a.kind}`, a])), dates = (s, id, k, c) => { const a = plan.get(`${id}|${k}`), w = a && workStatus(a, s, iso()); return [a ? day(a.due) : null, day(c.doneAt), !w ? null : w.late ? 'Late' : w.status === 'missing' ? 'Missing' : null]; };
-    const details = [['Student', 'Module', 'Work', 'Grade used', 'Score earned', 'Status', 'Quiz tries', 'Due', 'First handed in', 'Late', 'Teacher note'], ...students.flatMap(s => [...s.modules.flatMap((m, i) => KINDS.map(k => [s.name, course.modules[i].title, W[k], round1(m[k].score), round1(m[k].earned), said[m[k].state], k === 'quiz' ? m[k].tries : null, ...dates(s, m.id, k, m[k]), m[k].override?.note ?? null])), [s.name, 'Final exam', 'Final', round1(s.final.score), round1(s.final.earned), said[s.final.state], null, ...dates(s, 'final', 'final', s.final), s.final.override?.note ?? null]])];
-    const how = [['How the grades work', ''], ['Class', cls.name], ['Course', course.title], ['Downloaded', iso().slice(0, 10)], ['Module grade', `Quiz ${set.weights.quiz}%, lab ${set.weights.lab}%, test ${set.weights.test}%`], ['Course grade', `Average of module grades ${100 - set.finalWeight}%, final exam ${set.finalWeight}%`], ['Empty cells', 'No score yet. Empty scores are left out of averages; they do not count as zero.'], ['Standards', 'Percent of points on tests and the final for each TEKS. Quiz answers are used until a test is taken.']];
+    const details = [['Student', 'Module', 'Work', 'Grade used', 'Score earned', 'Status', 'Quiz tries', 'Due', 'First handed in', 'Late', 'Teacher note'], ...students.flatMap(s => [...s.modules.flatMap((m, i) => KINDS.map(k => [s.name, course.modules[i].title, W[k], round1(m[k].score), round1(m[k].earned), said[m[k].state], k === 'quiz' ? m[k].tries : null, ...dates(s, m.id, k, m[k]), m[k].override?.note ?? null])), [s.name, 'Course final exam', 'Final', round1(s.final.score), round1(s.final.earned), said[s.final.state], null, ...dates(s, 'final', 'final', s.final), s.final.override?.note ?? null]])];
+    const how = [['How the grades work', ''], ['Class', cls.name], ['Course', course.title], ['Downloaded', iso().slice(0, 10)], ['Module grade', `Quiz ${set.weights.quiz}%, lab ${set.weights.lab}%, test ${set.weights.test}%, final test ${set.weights.exam}%`], ['Course grade', `Average of module grades ${100 - set.finalWeight}%, course final exam ${set.finalWeight}%`], ['Empty cells', 'No score yet. Empty scores are left out of averages; they do not count as zero.'], ['Standards', 'Percent of points on tests, final tests and the course final exam for each TEKS. Quiz answers are used until a test is taken.']];
     return { grades, standards, details, how };
   };
   const file = (cls, ext) => `${cls.name.normalize('NFKD').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') || 'class'}-grades-${iso().slice(0, 10)}.${ext}`;
   on('GET', '/t/classes/:id/grades.xlsx', 'teacher', ({ who, p }) => {
     const cls = myClass(who.user, p.id), b = book(cls);
-    return { file: file(cls, 'xlsx'), type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', data: xlsx([{ name: 'Gradebook', rows: b.grades, widths: [24, 14, 14, 13, 11, ...b.grades[0].slice(5).map((_, i) => (i % 4 ? 9 : 20))] }, { name: 'Standards', rows: b.standards, widths: [24] }, { name: 'Details', rows: b.details, widths: [24, 34, 8, 11, 12, 14, 10, 24, 24, 10, 50] }, { name: 'About', rows: b.how, widths: [22, 90] }]) };
+    return { file: file(cls, 'xlsx'), type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', data: xlsx([{ name: 'Gradebook', rows: b.grades, widths: [24, 14, 14, 13, 17, ...b.grades[0].slice(5).map((_, i) => (i % 5 ? (i % 5 === 4 ? 14 : 9) : 20))] }, { name: 'Standards', rows: b.standards, widths: [24] }, { name: 'Details', rows: b.details, widths: [24, 34, 8, 11, 12, 14, 10, 24, 24, 10, 50] }, { name: 'About', rows: b.how, widths: [22, 90] }]) };
   });
   on('GET', '/t/classes/:id/grades.csv', 'teacher', ({ who, p }) => { const cls = myClass(who.user, p.id); return { file: file(cls, 'csv'), type: 'text/csv; charset=utf-8', data: Buffer.from(csv(book(cls).grades)) }; });
 
