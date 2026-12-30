@@ -1,12 +1,12 @@
-# Lone Star Science, Grade 4
+# Lone Star Science
 
-A web app that teaches the 20 Grade 4 science content standards in the Texas TEKS (19 TAC §112.6). Students sign in and learn. The teacher assigns work, watches progress, scores labs and downloads grades.
+A web app that teaches the science content standards in the Texas TEKS, one course for each grade. Grade 4 (19 TAC §112.6) and Grade 5 (§112.7) are ready. The other grades come next. Students sign in and learn. The teacher assigns work, watches progress, scores labs and downloads grades.
 
 It was made for one classroom. It is not for sale.
 
 ## What is in it
 
-Twelve modules. Each one has seven parts:
+Grade 4 has 12 modules and covers all 20 of its content standards. Grade 5 has 14 modules and covers all 19. Every module has seven parts:
 
 | Part | What the student does | 5E step |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ Twelve modules. Each one has seven parts:
 | Test | 10 questions, one try, answers shown when the teacher releases them | Evaluate |
 | Final test | 12 new questions on the whole module, one try. It opens after the test. Its answers are shown separately | Evaluate |
 
-There is also a 48-question course final exam. Module grades start at quiz 15%, lab 25%, test 30% and final test 30%. The teacher can change this.
+Each course also has a final exam: 48 questions in Grade 4 and 56 in Grade 5. Module grades start at quiz 15%, lab 25%, test 30% and final test 30%. The teacher can change this.
 
 **Teacher tools:** gradebook, assignments with due dates, questions for the whole class, lab scoring, results by standard, a curriculum page with the official TEKS wording, login cards to print, and grade downloads (Excel and CSV).
 
@@ -26,8 +26,8 @@ There is also a 48-question course final exam. Module grades start at quiz 15%, 
 
 ## TEKS and STEMscopes
 
-- The lessons, questions, labs and videos are original. They were written to the TEKS. `content/grade4/official.js` holds the official wording.
-- STEMscopes is a licensed product. **None of its lessons are in this app.** Each module shows the matching Grade 4 scope name, taken from the [state's August 2023 review](https://im.tea.texas.gov/sites/default/files/2024-12/STEMscopes%20Grade%204.pdf). The matching was done by topic, so check it against your edition. On the Curriculum page the teacher can change a name or add the link from their own account.
+- The lessons, questions, labs and videos are original. They were written to the TEKS. `content/<course>/official.js` holds the official wording.
+- STEMscopes is a licensed product. **None of its lessons are in this app.** Each module shows the matching scope name for its grade, taken from the state's August 2023 review ([Grade 4](https://im.tea.texas.gov/sites/default/files/2024-12/STEMscopes%20Grade%204.pdf), [Grade 5](https://im.tea.texas.gov/sites/default/files/2024-12/STEMscopes%20Grade%205.pdf)). The matching was done by topic, so check it against your edition. On the Curriculum page the teacher can change a name or add the link from their own account.
 - This project is not endorsed by the Texas Education Agency or by STEMscopes.
 - A certified teacher should review each module before using it. **Lessons** shows every answer key and lab note. Do each lab once yourself before class.
 

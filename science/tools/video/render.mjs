@@ -10,7 +10,7 @@ import { open } from './browser.mjs';
 const FPS = 24, [course, audio, ids] = process.argv.slice(2);
 const out = new URL(`../../public/media/${course}/`, import.meta.url).pathname, { modules } = await import(`../../content/${course}/index.js`);
 // Reading pictures come from near the end of a scene, except where the caption describes an earlier moment.
-const MOMENT = { grade4: { 'm03-1': 0.2, 'm03-5': 0.6, 'm04-3': 0.66, 'm04-5': 0.79, 'm05-5': 0.5, 'm06-4': 0.55 } }[course] ?? {};
+const MOMENT = { grade4: { 'm03-1': 0.2, 'm03-5': 0.6, 'm04-3': 0.66, 'm04-5': 0.79, 'm05-5': 0.5, 'm06-4': 0.55 }, grade5: { 'm07-3': 0.68, 'm08-3': 0.35, 'm09-4': 0.68 } }[course] ?? {};
 await mkdir(out, { recursive: true });
 const b = await open(course, audio);
 const save = async (name, q = 0.86) => writeFile(join(out, name), Buffer.from(await b.page.evaluate(q => grab(q), q), 'base64'));

@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Lone Star Science preview</title>
-<meta name="claude:search" content="A working preview of Lone Star Science, a Grade 4 science course for Texas classrooms, with made-up students. Watch the lesson videos, try the activities, take quizzes, and switch to the teacher side to assign work, score labs and see the gradebook. Bright, illustrated classroom app.">
+<meta name="claude:search" content="A working preview of Lone Star Science, Grade 4 and Grade 5 science courses for Texas classrooms, with made-up students. Watch the lesson videos, try the activities, take quizzes, and switch to the teacher side to assign work, score labs and see the gradebook. Bright, illustrated classroom app.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
-<div class="previewbar"><p>Preview with made-up students. Your changes go away when you reload.</p><button type="button" data-as="student" aria-pressed="true">Student view</button><button type="button" data-as="teacher" aria-pressed="false">Teacher view</button></div>
-<div id="app"><main id="main"><h1>Lone Star Science</h1><p id="wait">Setting up the sample class.</p></main></div>
+<div class="previewbar"><p>Preview with made-up students. Your changes go away when you reload.</p><label>Grade <select><option value="grade4">4</option><option value="grade5">5</option></select></label><button type="button" data-as="student" aria-pressed="true">Student view</button><button type="button" data-as="teacher" aria-pressed="false">Teacher view</button></div>
+<div id="app"><main id="main"><h1>Lone Star Science</h1><p id="wait">Setting up the sample classes.</p></main></div>
 <div id="say" class="sr" role="status" aria-live="polite"></div>
 <script src="sql-asm.js"></script>
 <script type="module" src="demo.js"></script>

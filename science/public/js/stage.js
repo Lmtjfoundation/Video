@@ -105,3 +105,5 @@ export const moon = (x, y, r, p) => {
 };
 export const axes = (x, y, w, h, xl, yl) => { line(x, y, x, y - h, C.ink, 5); line(x, y, x + w, y, C.ink, 5); text(yl, x - 14, y - h - 30, { size: 26, align: 'left' }); if (xl) text(xl, x + w / 2, y + 64, { size: 26 }); };
 export const panel = (x, y, w, h, title, color) => { rect(x, y, w, h, 26, '#fff'); rect(x, y, w, 62, [26, 26, 0, 0], color); text(title, x + w / 2, y + 33, { size: 32, color: '#fff' }); };
+/** Draws the same thing facing the other way. */
+export const mirror = fn => { c.save(); c.scale(-1, 1); fn(); c.restore(); };
