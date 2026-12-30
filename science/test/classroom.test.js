@@ -64,3 +64,10 @@ test('the curriculum shows the official words of all 20 standards, each taught, 
 test('every module has three check questions and two pauses inside its video', () => {
   for (const m of modules) { assert.equal(m.checks.length, 3); for (const q of m.checks) { assert.equal(new Set(q.choices).size, 3); assert.ok(q.choices[q.correct] && q.why); } assert.equal(m.pauses.length, 2); assert.ok(0 < m.pauses[0] && m.pauses[0] < m.pauses[1], m.id); }
 });
+
+test('a class is made for one course, and lessons are listed by course', async t => {
+  const { teacher } = await setup(t), tc = await teacher(), { courses } = (await tc.get('/api/t/courses')).body;
+  assert.ok(courses.some(c => c.id === 'grade4' && c.modules === 12));
+  for (const c of courses) { const cls = (await tc.post('/api/t/classes', { name: c.title, course: c.id })).body; assert.equal(cls.courseTitle, c.title); assert.equal((await tc.get(`/api/t/classes/${cls.id}`)).body.course.modules.length, c.modules); assert.equal((await tc.get(`/api/t/lessons/${c.id}`)).body.modules.length, c.modules); }
+  for (const bad of ['grade99', 'constructor', '__proto__']) { assert.equal((await tc.post('/api/t/classes', { name: 'x', course: bad })).status, 404); assert.equal((await tc.get(`/api/t/lessons/${bad}`)).status, 404); }
+});

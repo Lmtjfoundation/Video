@@ -1,7 +1,7 @@
 import { checkSecret, guard, hashSecret, newCode, newPassphrase, newPictures, newToken, PICTURES, tidySecret, tokenHash } from './auth.js';
 import { cleanAnswers, hideKey, KINDS, makePaper, mark, round1, settingsOf } from './grading.js';
 import { classStandards, gradebook, WORK, workStatus } from './records.js';
-import { courseOf } from './courses.js';
+import { courseList, courseOf } from './courses.js';
 import { csv, xlsx } from './sheets.js';
 
 export class Problem extends Error { constructor(status, message, extra) { super(message); this.status = status; this.extra = extra; } }
@@ -36,6 +36,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     return { student, cls: db.one('SELECT * FROM classes WHERE id = ?', student.class_id) };
   };
   const classOf = student => db.one('SELECT * FROM classes WHERE id = ?', student.class_id);
+  const lessonsOf = id => courseOf({ course: id }) ?? no(404, 'That course was not found.');
   const moduleOf = (cls, id) => courseOf(cls).modules.find(m => m.id === id) ?? no(404, 'That module was not found.');
   const openModule = (cls, id) => { const m = moduleOf(cls, id); if (settingsOf(cls).closed.includes(id)) no(403, 'Your teacher has not opened this module yet.'); return m; };
 
@@ -130,10 +131,10 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   });
 
   /* ================= students ================= */
-  const outline = m => ({ id: m.id, title: m.title, strand: m.strand, question: m.question, teks: m.teks });
+  const outline = m => ({ id: m.id, media: m.media, title: m.title, strand: m.strand, question: m.question, teks: m.teks });
   const scopeOf = (course, set, id) => set.scopes?.[id] ?? { name: course.scopes[id], url: '', suggested: true }; // the teacher's own choice, or the matching name
   const curriculum = (course, set) => ({
-    title: course.title, strands: course.strands, scopes: Object.fromEntries(course.modules.map(m => [m.id, scopeOf(course, set, m.id)])),
+    title: course.title, label: course.label, rule: course.rule, review: course.review, strands: course.strands, scopes: Object.fromEntries(course.modules.map(m => [m.id, scopeOf(course, set, m.id)])),
     modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, more: { model: m.more.model.name, build: m.more.build.title, person: m.more.person.name, job: m.more.job.name, codes: [...new Set(Object.values(m.more.codes).flat())].sort().map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), final: n('final') }; }),
   });
   on('GET', '/curriculum', 'student', ({ who }) => { const cls = classOf(who.user); return curriculum(courseOf(cls), settingsOf(cls)); });
@@ -144,7 +145,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   });
   on('GET', '/course', 'student', ({ who }) => {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), [s] = gradebook(db, cls, who.user);
-    return { assignments: assigned(cls).map(a => ({ id: a.id, module: a.module_id, title: titleOf(cls, a.module_id), kind: a.kind, due: a.due, note: a.note, ...workStatus(a, s, iso()) })), title: course.title, strands: course.strands, teks: course.teks, weights: set.weights, finalWeight: set.finalWeight, className: cls.name, ...forStudent(s, set, course) };
+    return { assignments: assigned(cls).map(a => ({ id: a.id, module: a.module_id, title: titleOf(cls, a.module_id), kind: a.kind, due: a.due, note: a.note, ...workStatus(a, s, iso()) })), title: course.title, strands: course.strands, teks: course.teks, weights: set.weights, finalWeight: set.finalWeight, finalCount: course.questionsFor('final').length, className: cls.name, ...forStudent(s, set, course) };
   });
   on('GET', '/modules/:id', 'student', ({ who, p }) => {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), m = openModule(cls, p.id), [s] = gradebook(db, cls, who.user);
@@ -210,11 +211,11 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     db.run('UPDATE teachers SET hash = ? WHERE id = ?', await hashSecret(String(body.next)), who.user.id); endAll('teacher', who.user.id);
     return { session: start('teacher', who.user.id), ok: true };
   });
-  const brief = c => ({ id: c.id, name: c.name, code: c.code, students: db.one('SELECT COUNT(*) n FROM students WHERE class_id = ?', c.id).n, toGrade: db.one("SELECT COUNT(*) n FROM labs l JOIN students s ON s.id = l.student_id WHERE s.class_id = ? AND l.state = 'submitted'", c.id).n });
+  const brief = c => ({ id: c.id, name: c.name, course: c.course, courseTitle: courseOf(c).title, code: c.code, students: db.one('SELECT COUNT(*) n FROM students WHERE class_id = ?', c.id).n, toGrade: db.one("SELECT COUNT(*) n FROM labs l JOIN students s ON s.id = l.student_id WHERE s.class_id = ? AND l.state = 'submitted'", c.id).n });
   on('GET', '/t/classes', 'teacher', ({ who }) => ({ classes: db.all('SELECT * FROM classes WHERE teacher_id = ? ORDER BY id', who.user.id).map(brief) }));
   on('POST', '/t/classes', 'teacher', ({ who, body }) => {
-    const name = text(body.name, 60, 'a class name'); let code; do code = newCode(); while (db.one('SELECT 1 FROM classes WHERE code = ?', code));
-    const { lastInsertRowid } = db.run('INSERT INTO classes (teacher_id, name, code, created) VALUES (?, ?, ?, ?)', who.user.id, name, code, iso());
+    const name = text(body.name, 60, 'a class name'), course = lessonsOf(String(body.course ?? 'grade4')).id; let code; do code = newCode(); while (db.one('SELECT 1 FROM classes WHERE code = ?', code));
+    const { lastInsertRowid } = db.run('INSERT INTO classes (teacher_id, course, name, code, created) VALUES (?, ?, ?, ?, ?)', who.user.id, course, name, code, iso());
     return brief(db.one('SELECT * FROM classes WHERE id = ?', lastInsertRowid));
   });
   on('PATCH', '/t/classes/:id', 'teacher', ({ who, p, body }) => {
@@ -265,7 +266,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   const rounded = s => ({ ...s, grade: round1(s.grade), final: { ...s.final, score: round1(s.final.score), earned: round1(s.final.earned) }, modules: s.modules.map(m => ({ ...m, grade: round1(m.grade), ...Object.fromEntries(KINDS.map(k => [k, { ...m[k], score: round1(m[k].score), earned: round1(m[k].earned) }])) })) });
   on('GET', '/t/classes/:id', 'teacher', ({ who, p }) => {
     const cls = myClass(who.user, p.id), course = courseOf(cls), students = gradebook(db, cls);
-    return { ...brief(cls), settings: settingsOf(cls), course: { title: course.title, strands: course.strands, modules: course.modules.map(outline), rubric: course.rubric, furtherReading: course.furtherReading }, students: students.map(rounded), standards: classStandards(course, students).map(s => ({ ...s, pct: round1(s.pct) })) };
+    return { ...brief(cls), settings: settingsOf(cls), course: { id: course.id, title: course.title, label: course.label, strands: course.strands, modules: course.modules.map(outline), rubric: course.rubric, furtherReading: course.furtherReading }, students: students.map(rounded), standards: classStandards(course, students).map(s => ({ ...s, pct: round1(s.pct) })) };
   });
   on('GET', '/t/students/:id', 'teacher', ({ who, p }) => {
     const { student, cls } = myStudent(who.user, p.id), course = courseOf(cls), [s] = gradebook(db, cls, student);
@@ -333,11 +334,12 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     return teacherLive(cls);
   });
 
-  on('GET', '/t/lessons', 'teacher', () => ({ modules: courseOf({ course: 'grade4' }).modules.map(outline) }));
-  on('GET', '/t/lessons/:id', 'teacher', ({ p }) => { // lesson preview with the answer key
-    const course = courseOf({ course: 'grade4' }); if (p.id === 'final') return { id: 'final', title: 'Final exam', questions: course.questionsFor('final') };
+  on('GET', '/t/courses', 'teacher', () => ({ courses: courseList }));
+  on('GET', '/t/lessons/:course', 'teacher', ({ p }) => { const c = lessonsOf(p.course); return { id: c.id, title: c.title, label: c.label, modules: c.modules.map(outline), courses: courseList }; });
+  on('GET', '/t/lessons/:course/:id', 'teacher', ({ p }) => { // lesson preview with the answer key
+    const course = lessonsOf(p.course); if (p.id === 'final') return { id: 'final', title: 'Final exam', courseTitle: course.title, questions: course.questionsFor('final') };
     const m = course.modules.find(x => x.id === p.id) ?? no(404, 'That module was not found.');
-    return { ...m, transcript: [m.hook, ...m.video, m.recap], rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])), practicesText: Object.fromEntries(m.lab.practices.map(t => [t, course.practices[t]])) };
+    return { ...m, courseTitle: course.title, transcript: [m.hook, ...m.video, m.recap], rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])), practicesText: Object.fromEntries(m.lab.practices.map(t => [t, course.practices[t]])) };
   });
 
   const book = cls => {

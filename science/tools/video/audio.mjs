@@ -1,12 +1,11 @@
 // Speaks every module's script. Writes <out>/<id>.wav (48 kHz) and <out>/<id>.json (timings).
-// Usage: KIT_DIR=... node tools/video/audio.mjs <out> [m01 m02 ...]
+// Usage: KIT_DIR=... node tools/video/audio.mjs <course> <out> [m01 m02 ...]
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { speak, RATE } from './narrate.mjs';
-import { modules } from '../../content/grade4/index.js';
 
-const [out, ...ids] = process.argv.slice(2);
+const [course, out, ...ids] = process.argv.slice(2), { modules } = await import(`../../content/${course}/index.js`);
 mkdirSync(out, { recursive: true });
 const LEAD = 0.9, GAP = 0.38, TAIL = 1.1; // seconds before, between and after sentences
 

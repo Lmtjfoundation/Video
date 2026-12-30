@@ -60,7 +60,7 @@ test('another teacher cannot see or change a class or its students', async t => 
 });
 test('students cannot reach teacher pages or another student’s work', async t => {
   const x = await setup(t), tc = await x.teacher(), { cls, cards } = await x.roster(tc, ['Ava', 'Ben']), a = await x.student(cls, cards[0]), b = await x.student(cls, cards[1]);
-  for (const p of ['/api/t/classes', `/api/t/classes/${cls.id}`, '/api/t/lessons/m01']) assert.equal((await a.get(p)).status, 403);
+  for (const p of ['/api/t/classes', `/api/t/classes/${cls.id}`, '/api/t/lessons/grade4/m01']) assert.equal((await a.get(p)).status, 403);
   const w = (await a.post('/api/modules/m01/attempts', { kind: 'quiz' })).body; assert.equal((await b.get(`/api/attempts/${w.id}`)).status, 404); assert.equal((await b.post(`/api/attempts/${w.id}/submit`, { answers: [] })).status, 404);
   assert.equal((await x.client().get('/api/course')).status, 401);
 });
@@ -113,5 +113,5 @@ test('deleting a student removes all of their work', async t => {
   await tc.del(`/api/t/students/${cards[0].id}`); for (const tb of ['students', 'attempts', 'progress', 'labs', 'overrides']) assert.equal(x.db.one(`SELECT COUNT(*) n FROM ${tb}`).n, 0, tb); assert.equal((await s.get('/api/course')).status, 401);
 });
 test('video files can be read in parts', async t => {
-  const x = await setup(t), r = await fetch(`${x.base}/media/m01.mp4`, { headers: { range: 'bytes=0-99' } }); assert.equal(r.status, 206); assert.equal((await r.arrayBuffer()).byteLength, 100); assert.match(r.headers.get('content-range'), /^bytes 0-99\/\d+$/);
+  const x = await setup(t), r = await fetch(`${x.base}/media/grade4/m01.mp4`, { headers: { range: 'bytes=0-99' } }); assert.equal(r.status, 206); assert.equal((await r.arrayBuffer()).byteLength, 100); assert.match(r.headers.get('content-range'), /^bytes 0-99\/\d+$/);
 });

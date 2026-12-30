@@ -8,7 +8,7 @@ test('twelve modules cover every content TEKS', () => {
 });
 
 for (const m of modules) test(`${m.id} ${m.title}: complete and well formed`, () => {
-  assert.equal(m.video.length, 5); assert.equal(m.reading.length, 5);
+  assert.equal(m.video.length, 8); assert.equal(m.reading.length, 5);
   assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.final.length, 4);
   for (const key of ['quiz', 'test', 'final']) {
     const qs = m[key], covered = new Set(qs.map(q => q.teks));

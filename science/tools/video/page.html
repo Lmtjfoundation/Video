@@ -22,25 +22,26 @@ const recap = (t, d) => {
   const [a, b] = STRAND[mod.strand]; ctx.fillStyle = S.grad(0, 0, W, H, a, b); ctx.fillRect(0, 0, W, H);
   S.text('Remember', 640, 74, { size: 54, color: '#fff', weight: 800 });
   const words = mod.vocab.slice(0, 5).map(v => v[0]);
-  scenes.forEach((f, i) => {
+  scenes.slice(0, 5).forEach((f, i) => {
     const col = i < 3 ? i : i - 3, y = i < 3 ? 130 : 366, x = (i < 3 ? 62 : 259) + col * 394, k = S.pop(t, 0.2 + i * 0.35); if (!k) return;
     ctx.save(); ctx.translate(x + 182, y + 102); ctx.scale(k, k); ctx.translate(-182, -102); ctx.beginPath(); ctx.roundRect(0, 0, 364, 204, 20); ctx.clip(); ctx.scale(364 / W, 364 / W);
     const s = timing.scenes[i + 1], len = s.end - s.start; f(Math.min(len, len * 0.55 + t), len); ctx.restore();
   });
 };
 window.load = async (m, tm) => {
-  mod = m; timing = tm; scenes = (await import(`./scenes/${m.id}.js`)).default;
+  mod = m; timing = tm; scenes = (await import(`./scenes/${m.course}/${m.id}.js`)).default;
+  if (scenes.length < 8) scenes = [...scenes, ...(await import(`./scenes/${m.course}/deeper.js`)).default[m.id]];
   await (window.castReady ??= loadCast(ctx));
   await Promise.all(['700 40px Bricolage', '800 40px Bricolage', '700 40px Atkinson'].map(f => document.fonts.load(f)));
 };
-const all = i => (i === 0 ? title : i === 6 ? recap : scenes[i - 1]);
+const all = i => (i === 0 ? title : i === scenes.length + 1 ? recap : scenes[i - 1]);
 const paint = (i, t, d) => { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1; ctx.save(); all(i)(t, d); ctx.restore(); };
 const FADE = 0.35;
 /** Draw the film at time t: the current scene, with a short cross-fade out of the one before. */
 const prev = Object.assign(document.createElement('canvas'), { width: W, height: H }), pctx = prev.getContext('2d', { alpha: false });
 let held = -1;
 window.film = t => {
-  let i = timing.scenes.findIndex(s => t < s.end); if (i < 0) i = 6;
+  let i = timing.scenes.findIndex(s => t < s.end); if (i < 0) i = scenes.length + 1;
   const s = timing.scenes[i], q = t - s.start;
   if (i > 0 && q < FADE && held !== i) { const p = timing.scenes[i - 1]; paint(i - 1, p.end - p.start, p.end - p.start); pctx.drawImage(canvas, 0, 0); held = i; }
   paint(i, Math.max(0, q), s.end - s.start);

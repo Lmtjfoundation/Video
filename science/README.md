@@ -10,7 +10,7 @@ Twelve modules. Each one has six parts:
 
 | Part | What the student does | 5E step |
 | --- | --- | --- |
-| Watch | A narrated, captioned video that stops for two short questions | Engage |
+| Watch | A narrated, captioned video of about two minutes that stops for two short questions, then takes a closer look with a fair test, a common mistake or a real case | Engage |
 | Explore | An interactive model with missions to finish | Explore |
 | Read | Five short sections with pictures, a word list and read-aloud | Explain |
 | Lab | A hands-on investigation: data table, claim, evidence, reasoning | Elaborate |
@@ -70,7 +70,7 @@ The scripts make a small Ubuntu VM with HTTPS, automatic security updates and a 
 
 **Add your own domain later:** at your domain company, add an A record that points at the VM's public IP. Then run `bash update.sh room12-science science.yourdomain.org`. The certificate is made for you.
 
-**Cost:** Azure bills for the VM, its disk and its public address until you delete the resource group. Check the [Azure price calculator](https://azure.microsoft.com/pricing/calculator/) for `B2als v2` first. `az group delete -n Sciencescope` deletes everything, **including student work**. Download the grades first.
+**Cost:** Azure bills for the VM, its disk and its public address until you delete the resource group. Check the [Azure price calculator](https://azure.microsoft.com/pricing/calculator/) for `B2als v2` first (or `B2pls v2`, the ARM version, which the script uses when Azure does not offer the first one to your account). `az group delete -n Sciencescope` deletes everything, **including student work**. Download the grades first.
 
 **Backups:** 14 nightly copies stay in `/var/lib/science/backups` on the same VM. They protect against mistakes, not against losing the VM. Download the spreadsheet regularly and consider Azure Backup.
 
@@ -83,4 +83,4 @@ The scripts make a small Ubuntu VM with HTTPS, automatic security updates and a 
 
 ## Where things are
 
-`content/grade4/` lessons and questions · `public/` the site · `server/` API, grading, spreadsheets · `deploy/azure/` hosting · `tools/video/` how the videos are made · `test/` tests
+`content/<course>/` lessons and questions, one folder for each grade · `public/js/explore/` activities · `public/` the site · `server/` API, grading, spreadsheets · `deploy/azure/` hosting · `tools/video/` how the videos are made · `test/` tests

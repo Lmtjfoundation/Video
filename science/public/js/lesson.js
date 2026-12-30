@@ -2,7 +2,7 @@
 import { bold, cast, dataTable, h, icon, picture, readAloud } from './ui.js';
 
 export function videoPlayer(m, onProgress) {
-  const v = h('video', { controls: true, preload: 'metadata', poster: `/media/${m.id}.jpg`, src: `/media/${m.id}.mp4`, playsInline: true, 'aria-label': `Video: ${m.title}` }, h('track', { kind: 'captions', src: `/media/${m.id}.vtt`, srclang: 'en', label: 'English', default: true }));
+  const v = h('video', { controls: true, preload: 'metadata', poster: `${m.media}.jpg`, src: `${m.media}.mp4`, playsInline: true, 'aria-label': `Video: ${m.title}` }, h('track', { kind: 'captions', src: `${m.media}.vtt`, srclang: 'en', label: 'English', default: true }));
   if (onProgress) { // counts the parts that were really played, so skipping ahead does not finish the video
     let sent = 0; const report = force => { let s = 0; for (let i = 0; i < v.played.length; i++) s += v.played.end(i) - v.played.start(i); const k = v.duration ? Math.min(1, s / v.duration) : 0; if (k - sent >= 0.1 || (force && k > sent)) { sent = k; onProgress(k); } };
     v.addEventListener('timeupdate', () => report(false)); v.addEventListener('pause', () => report(true)); v.addEventListener('ended', () => report(true));
@@ -23,7 +23,7 @@ function think(q, onward) {
 export function reading(m) {
   return h('div.reading', m.reading.map(s => {
     const paras = s.p.map(t => h('p', bold(t)));
-    return h('section', h('figure', h('img', { src: `/media/${m.id}-${s.fig}.jpg`, alt: '', loading: 'lazy', width: 1280, height: 720 }), h('figcaption', s.cap)), h('div.words', h('h3', s.h), paras, readAloud(() => paras)));
+    return h('section', h('figure', h('img', { src: `${m.media}-${s.fig}.jpg`, alt: '', loading: 'lazy', width: 1280, height: 720 }), h('figcaption', s.cap)), h('div.words', h('h3', s.h), paras, readAloud(() => paras)));
   }), h('section.vocab', h('h3', 'Science words'), h('dl', m.vocab.map(([w, d]) => h('div', h('dt', w), h('dd', d))))));
 }
 

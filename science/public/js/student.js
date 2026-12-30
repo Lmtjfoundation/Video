@@ -11,14 +11,14 @@ export async function home({ go }) {
   const c = await api('GET', '/course'), open = c.modules.filter(m => m.open), returned = open.find(m => m.lab.state === 'returned');
   const pending = c.assignments.filter(a => a.status !== 'done'), first = pending.find(a => a.module !== 'final' && c.modules.find(m => m.id === a.module)?.open && a.status !== 'returned' && !(a.kind === 'test' && !c.modules.find(m => m.id === a.module).quiz.tries));
   const now = returned ?? (first && c.modules.find(m => m.id === first.module)) ?? open.find(m => STEPS.some(([k]) => isDone(m, k)) && nextStep(m)) ?? open.find(nextStep), step = returned ? 'lab' : first ? first.kind : now && nextStep(now), n = m => c.modules.indexOf(m) + 1;
-  const card = m => h(m.open ? 'a.card' : 'div.card.shut', m.open ? { href: `/m/${m.id}` } : {}, h('img', { src: `/media/${m.id}-1.jpg`, alt: '', loading: 'lazy' }), h('div', h('h3', `${n(m)}. ${m.title}`), m.open ? marks(m) : h('p.hint', icon('lock', { size: 16 }), 'Not open yet'), m.grade != null && h('span.grade', score(m.grade))));
+  const card = m => h(m.open ? 'a.card' : 'div.card.shut', m.open ? { href: `/m/${m.id}` } : {}, h('img', { src: `${m.media}-1.jpg`, alt: '', loading: 'lazy' }), h('div', h('h3', `${n(m)}. ${m.title}`), m.open ? marks(m) : h('p.hint', icon('lock', { size: 16 }), 'Not open yet'), m.grade != null && h('span.grade', score(m.grade))));
   return { title: 'My science', body: [
     h('h1.sr', 'My science'),
-    now ? h('section.now', { class: now.strand }, h('div', h('p.hint', returned ? 'Your teacher sent this lab back with a note' : first ? `Module ${n(now)}. Due ${due(first.due)}` : `Module ${n(now)}`), h('h2', now.title), h('p.lead', now.question), h('a.primary.big', { href: `/m/${now.id}/${step}` }, returned ? 'Fix my lab' : { video: 'Watch the video', explore: 'Start exploring', reading: 'Read the lesson', lab: 'Do the lab', quiz: 'Take the quiz', test: 'Take the test' }[step])), h('img', { src: `/media/${now.id}-2.jpg`, alt: '' }))
+    now ? h('section.now', { class: now.strand }, h('div', h('p.hint', returned ? 'Your teacher sent this lab back with a note' : first ? `Module ${n(now)}. Due ${due(first.due)}` : `Module ${n(now)}`), h('h2', now.title), h('p.lead', now.question), h('a.primary.big', { href: `/m/${now.id}/${step}` }, returned ? 'Fix my lab' : { video: 'Watch the video', explore: 'Start exploring', reading: 'Read the lesson', lab: 'Do the lab', quiz: 'Take the quiz', test: 'Take the test' }[step])), h('img', { src: `${now.media}-2.jpg`, alt: '' }))
       : h('section.now.done', h('div', h('h2', 'You finished every open module'), h('p.lead', c.final.open && c.final.state !== 'done' ? 'The final exam is ready for you.' : 'Look back at any lesson, or see your grades.'), h('a.primary.big', { href: c.final.open && c.final.state !== 'done' ? '/final' : '/grades' }, c.final.open && c.final.state !== 'done' ? 'Go to the final exam' : 'See my grades'))),
     todo(c),
     Object.entries(c.strands).map(([k, name]) => h('section.strand', { class: k }, h('h2', name), h('div.cards', c.modules.filter(m => m.strand === k).map(card)))),
-    h('section.finalbar', h('div', h('h2', 'Final exam'), h('p', c.final.state === 'done' ? `Finished. Your grade: ${score(c.final.score)}` : c.final.open ? '48 questions from all 12 modules. You get one try.' : 'Your teacher will open this near the end of the course.')), (c.final.open || c.final.state === 'done') && h('a.primary', { href: '/final' }, c.final.state === 'done' ? 'See my final' : c.final.state === 'open' ? 'Keep going' : 'Start')),
+    h('section.finalbar', h('div', h('h2', 'Final exam'), h('p', c.final.state === 'done' ? `Finished. Your grade: ${score(c.final.score)}` : c.final.open ? `${c.finalCount} questions from all ${c.modules.length} modules. You get one try.` : 'Your teacher will open this near the end of the course.')), (c.final.open || c.final.state === 'done') && h('a.primary', { href: '/final' }, c.final.state === 'done' ? 'See my final' : c.final.state === 'open' ? 'Keep going' : 'Start')),
   ] };
 }
 
@@ -47,7 +47,7 @@ export async function module({ params: [id, step], go }) {
 const dueLine = a => h('p.dueline', { class: a.status }, icon('clock', { size: 20 }), a.status === 'done' ? (a.late ? `Handed in late. It was due ${due(a.due)}.` : `Done on time. It was due ${due(a.due)}.`) : a.status === 'missing' ? `This was due ${due(a.due)}. You can still hand it in, and it will be marked late.` : a.status === 'returned' ? 'Your teacher sent this back. Fix it and hand it in again.' : `Due ${due(a.due)}.`, a.note && ` ${a.note}`);
 
 /* ---- quiz, test and final ---- */
-const RULES = { quiz: n => [`${n} questions. Try as many times as you like. Your best score counts.`, 'You see every answer explained when you hand it in.'], test: n => [`${n} questions. You get one try, so take your time.`, 'Your answers save as you go. If you close this page, you can come back and finish.'], final: () => ['48 questions from all 12 modules. You get one try.', 'Your answers save as you go. If you close this page, you can come back and finish.'] };
+const RULES = { quiz: n => [`${n} questions. Try as many times as you like. Your best score counts.`, 'You see every answer explained when you hand it in.'], test: n => [`${n} questions. You get one try, so take your time.`, 'Your answers save as you go. If you close this page, you can come back and finish.'], final: c => [`${c.finalCount} questions from all ${c.modules.length} modules. You get one try.`, 'Your answers save as you go. If you close this page, you can come back and finish.'] };
 function gate(m, kind, go) {
   const w = m.work[kind], name = kind === 'quiz' ? 'Quiz' : 'Test', box = h('div'), run = () => player(box, m.id, kind, go);
   if (kind === 'test' && w.state === 'none' && !m.work.quiz.tries) return [h('h2', name), h('p.lead', 'Take the quiz first. Then the test opens.'), h('a.primary.big', { href: `/m/${m.id}/quiz` }, 'Go to the quiz')];
@@ -59,7 +59,7 @@ export async function final({ go }) {
   const c = await api('GET', '/course'), box = h('div'), f = c.final;
   if (f.state === 'done') results(box, await api('GET', `/attempts/${f.attempt}`), { kind: 'final', id: 'final', go, grade: f });
   else if (!f.open && f.state !== 'open') fill(box, h('p.lead', 'Your teacher has not opened the final exam yet.'), h('a.primary', { href: '/' }, 'Back to my modules'));
-  else fill(box, h('ul.rules', RULES.final().map(r => h('li', r))), button(f.state === 'open' ? 'Keep going' : 'Start the final exam', () => player(box, 'final', 'final', go), { class: 'primary big' }));
+  else fill(box, h('ul.rules', RULES.final(c).map(r => h('li', r))), button(f.state === 'open' ? 'Keep going' : 'Start the final exam', () => player(box, 'final', 'final', go), { class: 'primary big' }));
   return { title: 'Final exam', body: [h('header.lesson', h('a.backlink', { href: '/' }, icon('back', { size: 20 }), 'All modules'), h('h1', 'Final exam')), h('div.panel', box)] };
 }
 

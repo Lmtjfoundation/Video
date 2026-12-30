@@ -4,7 +4,10 @@
 set -euo pipefail
 REPO="${REPO:-https://github.com/lmtjfoundation/video.git}"
 NODE=22.24.0
-NODE_SHA=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2
+case "$(uname -m)" in
+  aarch64) ARCH=arm64 NODE_SHA=2c80687029b236cb3db838be270e061391b6cee0bf32ac9aa303a3f15c405152 ;;
+  *) ARCH=x64 NODE_SHA=d97f6cf3dcda8aac8401ffc168b0e6b6debb387a10816752e40e4bc88de33fa2 ;;
+esac
 mkdir -p /etc/science
 [[ -n "${SITE:-}" ]] && echo "$SITE" >/etc/science/site
 [[ -n "${BRANCH:-}" ]] && echo "$BRANCH" >/etc/science/branch
@@ -16,7 +19,7 @@ apt-get -o DPkg::Lock::Timeout=300 update -qq
 apt-get -o DPkg::Lock::Timeout=300 install -y -qq caddy git curl xz-utils unattended-upgrades >/dev/null
 
 if [[ "$(/opt/node/bin/node -v 2>/dev/null)" != "v$NODE" ]]; then
-  curl -fsSL "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-x64.tar.xz" -o /tmp/node.tar.xz
+  curl -fsSL "https://nodejs.org/dist/v$NODE/node-v$NODE-linux-$ARCH.tar.xz" -o /tmp/node.tar.xz
   echo "$NODE_SHA  /tmp/node.tar.xz" | sha256sum -c --quiet
   rm -rf /opt/node; mkdir /opt/node; tar -xJf /tmp/node.tar.xz -C /opt/node --strip-components=1; rm /tmp/node.tar.xz
 fi
