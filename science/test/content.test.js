@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { courseList, courseOf } from '../server/courses.js';
 
-const MODULES = { grade4: 12, grade5: 14 };
+const MODULES = { grade3: 15, grade4: 12, grade5: 14 };
+const PER_MODULE = { grade3: 3 }; // questions from each module in the course final exam: 4, or fewer for younger students
 for (const { id } of courseList) {
 const course = courseOf({ course: id }), { modules, questionsFor } = course;
 
@@ -14,7 +15,7 @@ test(`${id}: the modules cover every content TEKS`, () => {
 
 for (const m of modules) test(`${id} ${m.id} ${m.title}: has a quiz, a test and a final test, and is well formed`, () => {
   assert.equal(m.video.length, 8); assert.equal(m.reading.length, 5);
-  assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.exam.length, 12); assert.equal(m.final.length, 4);
+  assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.exam.length, 12); assert.equal(m.final.length, PER_MODULE[id] ?? 4);
   for (const key of ['quiz', 'test', 'exam', 'final']) {
     const qs = m[key], covered = new Set(qs.map(q => q.teks));
     for (const q of qs) {
@@ -43,7 +44,7 @@ test(`${id}: every science practice and recurring theme is taught`, () => {
 test(`${id}: no question is repeated anywhere`, () => {
   const stems = modules.flatMap(m => [...m.quiz, ...m.test, ...m.exam, ...m.final]).map(q => q.stem + q.choices[0]);
   assert.equal(new Set(stems).size, stems.length);
-  assert.equal(questionsFor('final').length, modules.length * 4);
+  assert.equal(questionsFor('final').length, modules.length * (PER_MODULE[id] ?? 4));
 });
 
 test(`${id}: the longest choice is not a reliable hint`, () => {

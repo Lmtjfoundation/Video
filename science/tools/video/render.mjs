@@ -11,6 +11,8 @@ const FPS = 24, [course, audio, ids] = process.argv.slice(2);
 const out = new URL(`../../public/media/${course}/`, import.meta.url).pathname, { modules } = await import(`../../content/${course}/index.js`);
 // Reading pictures come from near the end of a scene, except where the caption describes an earlier moment.
 const MOMENT = { grade4: { 'm03-1': 0.2, 'm03-5': 0.6, 'm04-3': 0.66, 'm04-5': 0.79, 'm05-5': 0.5, 'm06-4': 0.55 }, grade5: { 'm07-3': 0.68, 'm08-3': 0.35, 'm09-4': 0.68 } }[course] ?? {};
+// The five reading pictures come from scenes 1 to 5, except where another scene fits the reading better.
+const SCENES = { grade3: { m01: [1, 2, 3, 4, 6], m04: [1, 2, 3, 5, 6], m05: [1, 3, 4, 5, 6], m06: [1, 2, 3, 5, 6], m07: [1, 2, 4, 5, 6], m08: [1, 2, 3, 6, 7], m09: [1, 2, 4, 5, 6], m10: [1, 2, 3, 5, 8], m11: [1, 2, 4, 5, 7], m12: [2, 3, 5, 6, 7], m13: [1, 2, 4, 5, 7], m14: [1, 3, 4, 6, 7], m15: [1, 3, 4, 5, 7] } }[course] ?? {};
 await mkdir(out, { recursive: true });
 const b = await open(course, audio);
 const save = async (name, q = 0.86) => writeFile(join(out, name), Buffer.from(await b.page.evaluate(q => grab(q), q), 'base64'));
@@ -23,7 +25,7 @@ await writeFile(join(out, 'pauses.json'), JSON.stringify(pauses));
 for (const id of ids ? ids.split(',') : modules.map(m => m.id)) {
   const T = await b.load(id), m = modules.find(x => x.id === id), t0 = Date.now();
   await b.page.evaluate(() => still(0, 0.98)); await save(`${id}.jpg`);
-  for (let i = 1; i <= 5; i++) { await b.page.evaluate(([i, f]) => still(i, f), [i, MOMENT[`${id}-${i}`] ?? 0.97]); await save(`${id}-${i}.jpg`); }
+  for (let i = 1; i <= 5; i++) { await b.page.evaluate(([n, f]) => still(n, f), [SCENES[id]?.[i - 1] ?? i, MOMENT[`${id}-${i}`] ?? 0.97]); await save(`${id}-${i}.jpg`); }
   if (process.env.STILLS) continue;
   await writeFile(join(out, `${id}.vtt`), 'WEBVTT\n\n' + T.cues.map(c => `${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}\n`).join('\n'));
 

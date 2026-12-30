@@ -1,7 +1,7 @@
 // The cast. The pictures were made in Canva (public/media/cast); this file places and moves them.
 // Every picture faces right. x, y is where the feet touch the ground; h is the height on screen.
 import { C, TAU, line } from './stage.js';
-const NAMES = ['pull-zuri', 'pull-lily', 'pull-mei', 'pull-andre', 'kick-1', 'kick-2', 'kick-3', 'kick-4', 'bike-lily', 'bike-andre', 'dog-tan', 'dog-spots', 'pup-1', 'pup-2', 'pup-3', 'pup-4', 'mouse', 'rabbit', 'hawk', 'grasshopper', 'longhorn', 'hatchling', 'orca', 'frog', 'heron', 'bass', 'raccoon', 'squirrel', 'woodpecker', 'dino-1', 'dino-2', 'dino-3', 'dino-4', 'mateo', 'zuri', 'lily', 'mei', 'andre'];
+const NAMES = ['pull-zuri', 'pull-lily', 'pull-mei', 'pull-andre', 'kick-1', 'kick-2', 'kick-3', 'kick-4', 'bike-lily', 'bike-andre', 'dog-tan', 'dog-spots', 'pup-1', 'pup-2', 'pup-3', 'pup-4', 'mouse', 'rabbit', 'hawk', 'grasshopper', 'longhorn', 'hatchling', 'orca', 'frog', 'heron', 'bass', 'raccoon', 'squirrel', 'woodpecker', 'giraffe', 'duck', 'bear', 'bat', 'monarch', 'bee', 'cricket', 'ladybug', 'dino-1', 'dino-2', 'dino-3', 'dino-4', 'mateo', 'zuri', 'lily', 'mei', 'andre'];
 let ctx; const img = {};
 export const loadCast = async c => { ctx = c; ctx.imageSmoothingQuality = 'high'; await Promise.all(NAMES.map(async n => { const i = new Image(); i.src = `/public/media/cast/${n}.webp`; await i.decode(); img[n] = i; })); };
 
