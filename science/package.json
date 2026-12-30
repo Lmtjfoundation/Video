@@ -1,0 +1,12 @@
+{
+  "name": "lone-star-science",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Grade 4 science course aligned to the Texas TEKS, with student and teacher logins",
+  "type": "module",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server/index.js",
+    "test": "node --disable-warning=ExperimentalWarning --test test/*.test.js"
+  }
+}

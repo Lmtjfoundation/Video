@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { course, modules, questionsFor } from '../content/grade4/index.js';
+
+test('twelve modules cover every content TEKS', () => {
+  assert.equal(modules.length, 12);
+  assert.deepEqual([...new Set(modules.flatMap(m => m.teks))].sort(), Object.keys(course.teks).sort());
+});
+
+for (const m of modules) test(`${m.id} ${m.title}: complete and well formed`, () => {
+  assert.equal(m.video.length, 5); assert.equal(m.reading.length, 5);
+  assert.equal(m.quiz.length, 8); assert.equal(m.test.length, 10); assert.equal(m.final.length, 4);
+  for (const key of ['quiz', 'test', 'final']) {
+    const qs = m[key], covered = new Set(qs.map(q => q.teks));
+    for (const q of qs) {
+      assert.ok(m.teks.includes(q.teks), `${key}: ${q.teks} is not taught here`);
+      assert.equal(new Set(q.choices).size, q.choices.length, q.stem);
+      assert.ok(q.why.length > 20, q.stem);
+      if (q.type === 'mc') assert.equal(q.choices.length, 4, q.stem);
+      if (q.type === 'multi') { assert.equal(q.correct.length, 2); assert.match(q.stem, /TWO/); }
+      for (const r of q.table?.rows ?? []) assert.equal(r.length, q.table.cols.length, q.stem);
+    }
+    for (const c of m.teks) assert.ok(covered.has(c), `${key} never checks ${c}`);
+  }
+  for (const c of m.lab.practices) assert.ok(course.practices[c], c);
+  const text = m.reading.flatMap(r => r.p).join(' ').toLowerCase();
+  for (const [w] of m.vocab) assert.ok(text.includes(w.toLowerCase()), `"${w}" is not in the reading`);
+});
+
+test('no question is repeated anywhere', () => {
+  const stems = modules.flatMap(m => [...m.quiz, ...m.test, ...m.final]).map(q => q.stem + q.choices[0]);
+  assert.equal(new Set(stems).size, stems.length);
+  assert.equal(questionsFor('final').length, 48);
+});
+
+test('the longest choice is not a reliable hint', () => {
+  const mcs = modules.flatMap(m => [...m.quiz, ...m.test, ...m.final]).filter(q => q.type === 'mc');
+  const hint = mcs.filter(q => q.choices.slice(1).every(c => c.length < q.choices[0].length));
+  console.log(`correct answer is the longest: ${hint.length}/${mcs.length}`);
+  assert.ok(hint.length / mcs.length < 0.5);
+});
