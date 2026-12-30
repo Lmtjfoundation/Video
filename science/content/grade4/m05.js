@@ -31,7 +31,7 @@ export default {
       'Tap water and your body can conduct electricity. That is why you must never touch a plug, switch or cord with wet hands, and never put anything but a plug into an outlet.' ] },
     { h: 'A closed path', fig: 4, cap: 'A closed circuit: battery, wires and bulb in a complete loop.', p: [
       'A **circuit** is a path for electrical energy. For a bulb to light, the path must be a **closed circuit**. That means a complete loop with no gaps: from one end of the battery, through a wire, through the bulb, through another wire and back to the other end of the battery.',
-      'The battery stores energy. The wires carry it. The bulb changes it into light and thermal energy.' ] },
+      'The battery stores energy. Tiny moving charges carry electrical energy around the loop. The charges are not used up. The bulb changes the electrical energy into light and thermal energy.' ] },
     { h: 'Open and closed', fig: 5, cap: 'Opening the switch makes a gap, so the bulb goes out.', p: [
       'If a wire comes loose, there is a gap. The circuit is open and the bulb goes out right away. A switch does the same thing on purpose. Turning it off opens the circuit. Turning it on closes the circuit.',
       'An old-style bulb gets warm because some of the electrical energy becomes thermal energy. LED bulbs give off less heat, so more of the energy becomes light.' ] },

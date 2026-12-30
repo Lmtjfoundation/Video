@@ -103,3 +103,4 @@ dialog{border:0;border-radius:18px;padding:26px;width:min(560px,calc(100vw - 28p
 /* right and wrong are never shown by colour alone */
 .think .choice.right::after,.live .choice.right::after,.ex-ask button.right::after{content:"  \2713";font-weight:700;white-space:pre}.think .choice.wrong::after,.live .choice.wrong::after,.ex-ask button.wrong::after{content:"  \2717";font-weight:700;white-space:pre}
 .think .choice:disabled{opacity:1}
+.further{margin-top:36px}.furthergrid{columns:2 340px;column-gap:18px;margin-top:14px}.furthergrid section{display:block;break-inside:avoid;margin:0 0 18px;background:var(--paper);border:1px solid var(--line);border-radius:18px;padding:20px}.furthergrid h4{margin:12px 0 4px}.furthergrid ul{padding-left:22px;margin:4px 0}

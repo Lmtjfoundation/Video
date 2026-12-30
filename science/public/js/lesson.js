@@ -27,6 +27,17 @@ export function reading(m) {
   }), h('section.vocab', h('h3', 'Science words'), h('dl', m.vocab.map(([w, d]) => h('div', h('dt', w), h('dd', d))))));
 }
 
+/** Go further: a model to judge, a design challenge, a scientist, a career, a big idea and a class talk. */
+export function further(m) {
+  const g = m.more, part = (title, key, ...body) => h('section', h('h3', title), body, h('p.code', `TEKS ${g.codes[key].join(', ')}`)), list = (tag, items) => h(tag, items.map(i => h('li', i)));
+  return h('section.further', h('h2', 'Go further'), h('div.furthergrid',
+    part('Ask your own question', 'ask', h('p', g.ask)),
+    part(`Use a model: ${g.model.name}`, 'model', h('p', g.model.text), h('p', h('strong', 'What it cannot show: '), g.model.limit)),
+    part(`Design challenge: ${g.build.title}`, 'build', h('p', g.build.goal), h('h4', 'You need'), list('ul', g.build.need), h('h4', 'Judge your design'), list('ul', g.build.criteria), h('p', 'Test it, change one thing, and test it again.')),
+    part('Talk about it', 'talk', h('p', g.talk)), part('The big idea', 'theme', h('p', g.theme[1])),
+    part(`Meet a scientist: ${g.person.name}`, 'person', h('p', g.person.text)), part(`A job in science: ${g.job.name}`, 'job', h('p', g.job.text), h('p', 'Ask a librarian or an adult to help you find out more about this job.'))));
+}
+
 export function labGuide(m, lab, rubric) {
   const list = (title, items, tag = 'ul', cls = '') => h('section', { class: cls }, h('h3', title), h(tag, items.map(i => h('li', i))));
   return h('div.guide', h('p.lead', lab.question), h('p.hint', `About ${lab.minutes} minutes. Work with a partner or a small group.`), list('Stay safe', lab.safety, 'ul', 'safety'), list('You need', lab.materials), list('What to do', lab.steps, 'ol'));

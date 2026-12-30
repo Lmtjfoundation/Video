@@ -28,8 +28,9 @@ export const teks = {
   '4.13A': 'Explain how plant structures help plants survive',
   '4.13B': 'Tell inherited traits from acquired traits',
 };
-// Scientific and engineering practices, used to tag labs.
+// Scientific and engineering practices and recurring themes, in short form.
 export const practices = {
+  '4.1A': 'Ask questions and define problems',
   '4.1B': 'Plan and conduct investigations; design solutions',
   '4.1C': 'Use safe practices and safety equipment',
   '4.1D': 'Use science tools',
@@ -41,4 +42,15 @@ export const practices = {
   '4.2C': 'Use math to compare patterns',
   '4.2D': 'Evaluate a design using criteria',
   '4.3A': 'Explain using data and models',
+  '4.3B': 'Communicate explanations and solutions',
+  '4.3C': 'Listen actively and discuss with respect',
+  '4.4A': 'Explain how discoveries affect science and society',
+  '4.4B': 'Explore STEM careers',
+  '4.5A': 'Use patterns to explain and design',
+  '4.5B': 'Identify cause and effect',
+  '4.5C': 'Use scale, proportion and quantity',
+  '4.5D': 'Examine the parts of a system',
+  '4.5E': 'Follow the flow of energy and the cycling of matter',
+  '4.5F': 'Relate structure and function',
+  '4.5G': 'Explain stability and change',
 };

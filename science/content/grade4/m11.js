@@ -7,7 +7,7 @@ export default {
     'A fossil is what is left of a living thing from long ago, or a trace it made, like a footprint. Shells, bones, teeth, leaves, and tracks can all become fossils.',
     'Many fossils form when a living thing is buried quickly by mud or sand. Layers pile up on top. Over a very long time, the sediment hardens into rock, and minerals replace the shell or bone.',
     'Ammonites were sea animals with coiled shells. They are common fossils in Texas. If you find one in the rock, that place was once covered by a sea.',
-    'In Glen Rose, Texas, dinosaurs left tracks in soft mud along an ancient shoreline. The tracks tell us that large animals walked there, and that the ground was wet.',
+    'In Glen Rose, Texas, dinosaurs left tracks in the soft mud of a shallow sea. The tracks tell us that large animals walked there, and that the ground was wet.',
     'Petrified palm wood, the state stone of Texas, tells a different story. Palms grow in warm places. So where we find it, the climate was once warm. In undisturbed rock, deeper layers are older.',
   ],
   recap: 'Every fossil is a clue. Compare it with living things today, and you can describe an environment that is long gone.',
@@ -24,13 +24,13 @@ export default {
       'A **fossil** is what is left of a living thing from long ago. It can be a shell, a bone, a tooth or a leaf print. A footprint or a burrow is called a **trace fossil**, because it shows what an animal did.',
       'Most living things never become fossils. They rot or are eaten first. Hard parts like shells and teeth last longest, so they are the most common fossils.' ] },
     { h: 'How fossils form', fig: 2, cap: 'Burial, hardening and time turn a shell into a fossil.', p: [
-      'Many fossils start when a living thing is buried quickly by mud or sand. More layers pile up on top. The layers are pressed together and slowly become rock. Minerals in the water can replace the shell or bone and turn it to stone.',
+      'Many fossils start when a living thing is buried quickly by mud or sand. More layers pile up on top. The layers are pressed together and slowly become rock. Minerals in the water can fill or replace the shell or bone.',
       'Much later, erosion can uncover the rock, and someone may spot the fossil.' ] },
     { h: 'A sea over Texas', fig: 3, cap: 'Ammonites lived in the sea that once covered much of Texas.', p: [
       '**Ammonites** were sea animals with coiled shells. They are now **extinct**. Their fossils are common in the limestone of Central and North Texas, along with sea urchins, clams and oysters.',
       'Animals like these live in salt water. So scientists infer that a shallow sea covered much of Texas during the time of the dinosaurs.' ] },
     { h: 'Footprints in the mud', fig: 4, cap: 'Dinosaur tracks near Glen Rose were made in wet mud.', p: [
-      'At Dinosaur Valley State Park in Glen Rose, you can see dinosaur tracks in the bed of the Paluxy River. Long ago, dinosaurs walked across soft, wet mud near the edge of a sea. The mud hardened and kept their shape.',
+      'At Dinosaur Valley State Park in Glen Rose, you can see dinosaur tracks in the bed of the Paluxy River. Long ago, dinosaurs walked across the soft, wet mud of a shallow sea. The mud hardened and kept their shape.',
       'Tracks show how an animal moved. Long steps and deep prints are clues about its size and speed.' ] },
     { h: 'Clues in wood and layers', fig: 5, cap: 'Fossils in different layers show how one place changed.', p: [
       '**Petrified** palm wood is the state stone of Texas. Palms grow in warm places, so this fossil is evidence of a warm **environment** in the past.',
@@ -66,7 +66,7 @@ export default {
     multi('4.12C', 'A scientist finds fossils of ferns and palms. Which TWO statements about the past environment are best supported?', ['It was warm', 'Plants grew there'], ['It was covered in ice', 'It was at the bottom of a deep sea', 'Nothing could live there'], 'Palms need warmth, and the fossils show that land plants grew there.'),
     mc('4.12C', 'Which fossil would be the best evidence that a place was once a sea?', ['An ammonite', 'A mammoth tooth', 'A petrified log', 'A lizard bone'], 'Ammonites lived only in the sea.'),
     mc('4.12C', 'A shell fossil is found near the top of a hill in Texas. Which explanation is best?', ['A sea once covered the area', 'A clam climbed the hill', 'The hill has always been dry land', 'The shell fell from a cloud'], 'The rock formed under a sea long ago. The land later rose and the sea went away.'),
-    mc('4.12C', 'What can deep footprints far apart tell scientists about a dinosaur?', ['It was large and took long steps', 'It could fly', 'It was a plant eater', 'It lived in the ocean'], 'Depth is a clue about size and spacing is a clue about step length. Tracks do not prove what it ate.'),
+    mc('4.12C', 'What can deep footprints far apart tell scientists about a dinosaur?', ['It was probably large and took long steps', 'It could fly', 'It was a plant eater', 'It lived in the ocean'], 'Depth is a clue about size and spacing is a clue about step length. Tracks do not prove what it ate.'),
   ],
   final: [
     mc('4.12C', 'Which statement is an inference from a fossil?', ['This area was once a shallow sea', 'The fossil is 5 cm wide', 'The fossil is gray', 'The fossil is in limestone'], 'An inference uses evidence to explain. The others are observations.'),

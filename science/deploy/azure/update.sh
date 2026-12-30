@@ -3,7 +3,7 @@
 #   bash update.sh <site-name>                      update the app
 #   bash update.sh <site-name> science.example.org  also use your own domain (point its DNS at the VM first)
 set -euo pipefail
-NAME="${1:?Give the site name you used with create.sh}"; DOMAIN="${2:-}"; GROUP="${GROUP:-$NAME-rg}"
+NAME="${1:?Give the site name you used with create.sh}"; DOMAIN="${2:-}"; GROUP="${GROUP:-Sciencescope}"
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
 SITE=""

@@ -7,22 +7,22 @@ export default {
     'Weathering breaks rock into smaller pieces. Water can seep into a crack and freeze. Ice takes up more space than water, so it pushes the crack wider. After many winters, the rock splits.',
     'Erosion is the movement of those pieces. Water, wind, and ice pick up bits of rock and soil, called sediment, and carry them away.',
     'Deposition happens when the moving sediment is dropped in a new place. When a river slows down, it cannot carry as much. The sand and mud settle and build up new land, like a delta.',
-    'Wind can do the same work. It carries sand and drops it in piles called dunes. You can see dunes at Monahans Sandhills in West Texas. Glaciers, huge sheets of moving ice, scrape and carry rock as well.',
+    'Wind can do the same work. It carries sand and drops it in piles called dunes. You can see dunes at Monahans Sandhills in West Texas. Glaciers, huge bodies of moving ice, scrape and carry rock as well.',
     'These changes are usually slow. Palo Duro Canyon formed as flowing water, wind, and weather wore away layers of rock over hundreds of thousands of years.',
   ],
   recap: 'Weathering breaks it. Erosion takes it. Deposition drops it. Together, they slowly reshape the surface of Earth.',
   vocab: [
-    ['weathering', 'The breaking of rock into smaller pieces'],
+    ['weathering', 'The breaking down of rock by water, wind, ice or living things'],
     ['erosion', 'The movement of rock and soil by water, wind or ice'],
     ['deposition', 'The dropping of rock and soil in a new place'],
     ['sediment', 'Small pieces of rock, sand, soil and shell'],
     ['delta', 'Land that forms where a river drops sediment as it enters still water'],
-    ['glacier', 'A huge sheet of ice that moves slowly over land'],
+    ['glacier', 'A huge body of ice that moves slowly over land'],
   ],
   reading: [
     { h: 'Weathering breaks rock', fig: 1, cap: 'Water freezes in a crack and pushes the rock apart.', p: [
       '**Weathering** breaks rock into smaller pieces. Water seeps into cracks. When it freezes, it takes up more space and pushes the crack wider. Over many years, the rock breaks apart.',
-      'Plant roots can split rock too. Rocks also break as they tumble and bump in a stream. Their sharp edges wear away, and they become smooth and round.' ] },
+      'Water can also dissolve some rock, such as limestone, a little at a time. Plant roots can split rock too. Rocks also break as they tumble and bump in a stream. Their sharp edges wear away, and they become smooth and round.' ] },
     { h: 'Erosion moves it', fig: 2, cap: 'Moving water carries sediment downstream.', p: [
       '**Erosion** is the movement of rock and soil. The small pieces are called **sediment**. Water, wind and ice can carry sediment away. After a heavy rain, a creek may look brown because it is carrying soil.',
       'Faster water carries more sediment and bigger pieces. A slow stream may move only fine mud. A flood can move boulders.' ] },
@@ -30,7 +30,7 @@ export default {
       '**Deposition** happens when water, wind or ice slows down or melts and drops its sediment. A river slows when it reaches a lake or the ocean. The sediment settles and can build a **delta**. Beaches and sandbars are made by deposition too.' ] },
     { h: 'Wind and ice', fig: 4, cap: 'Wind builds sand dunes. Glaciers scrape the land.', p: [
       'Wind can pick up sand and blow it for long distances. When the wind slows, the sand drops and piles up into dunes. Monahans Sandhills State Park in West Texas has large dunes.',
-      'A **glacier** is a huge sheet of ice that moves slowly over land. It scrapes rock, carries pieces along and drops them when the ice melts. Texas has no glaciers today, but they shaped many valleys in other places.' ] },
+      'A **glacier** is a huge body of ice that moves slowly over land. It scrapes rock, carries pieces along and drops them when the ice melts. Texas has no glaciers today, but they shaped many valleys in other places.' ] },
     { h: 'Slow changes, big results', fig: 5, cap: 'Layers of rock show in the walls of Palo Duro Canyon.', p: [
       'Most of these changes are too slow to notice in one day. Over a very long time, they add up. In the Texas Panhandle, a branch of the Red River helped carve Palo Duro Canyon by carrying away layers of rock, little by little.',
       'The three steps work together. Weathering breaks the rock, erosion carries it away, and deposition drops it somewhere new.' ] },

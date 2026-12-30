@@ -53,7 +53,7 @@ export default {
     mc('4.8A', 'A leaf floats on a pond. A wave passes. How does the leaf mostly move?', ['Up and down', 'Straight to the shore', 'To the bottom', 'Around the whole pond'], 'The wave carries energy forward while the leaf bobs up and down in nearly the same place.'),
     mc('4.8A', 'How can you make a drum sound louder?', ['Hit it with more force', 'Hit it more gently', 'Move it far away', 'Stop it from vibrating'], 'A harder hit transfers more energy, so the vibrations are bigger and the sound is louder.'),
     mc('4.8A', 'Why can’t sound travel through empty space?', ['There is no matter to vibrate', 'It is too dark', 'It is too cold', 'There is too much gravity'], 'Sound travels as vibrations in matter. Empty space has no matter to vibrate.'),
-    multi('4.8A', 'Which TWO are evidence that a ball transferred energy when it hit a wall?', ['You hear a thud', 'The ball changes direction'], ['The wall is painted blue', 'The ball is round', 'The room has a door'], 'Sound and a change in motion are both evidence of energy transfer.'),
+    multi('4.8A', 'Which TWO are evidence that a ball transferred energy when it hit a wall?', ['You hear a thud', 'The ball bounces back more slowly'], ['The wall is painted blue', 'The ball is round', 'The room has a door'], 'The thud is sound energy. The slower ball has less energy of motion than before, so some of its energy went somewhere else.'),
     mc('4.8A', 'What do waves carry across a pond?', ['Energy', 'The whole pond', 'Sand from the shore', 'Air bubbles only'], 'Waves carry energy from place to place.'),
   ],
   test: [

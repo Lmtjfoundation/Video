@@ -26,7 +26,7 @@ There is also a 48-question final exam.
 ## TEKS and STEMscopes
 
 - The lessons, questions, labs and videos are original. They were written to the TEKS. `content/grade4/official.js` holds the official wording.
-- STEMscopes is a licensed product. **None of its lessons are in this app.** On the Curriculum page the teacher can link each module to the matching scope in their own STEMscopes account.
+- STEMscopes is a licensed product. **None of its lessons are in this app.** Each module shows the matching Grade 4 scope name, taken from the [state's August 2023 review](https://im.tea.texas.gov/sites/default/files/2024-12/STEMscopes%20Grade%204.pdf). The matching was done by topic, so check it against your edition. On the Curriculum page the teacher can change a name or add the link from their own account.
 - This project is not endorsed by the Texas Education Agency or by STEMscopes.
 - A certified teacher should review each module before using it. **Lessons** shows every answer key and lab note. Do each lab once yourself before class.
 
@@ -62,13 +62,15 @@ The scripts make a small Ubuntu VM with HTTPS, automatic security updates and a 
    bash create.sh room12-science
    ```
 
+   Everything goes in a resource group called `Sciencescope`. Set `GROUP` to use another name.
+
 3. It prints the web address and the teacher setup code.
 
 **Update later:** `git pull`, then `bash update.sh room12-science`
 
 **Add your own domain later:** at your domain company, add an A record that points at the VM's public IP. Then run `bash update.sh room12-science science.yourdomain.org`. The certificate is made for you.
 
-**Cost:** Azure bills for the VM, its disk and its public address until you delete the resource group. Check the [Azure price calculator](https://azure.microsoft.com/pricing/calculator/) for `B2als v2` first. `az group delete -n room12-science-rg` deletes everything, **including student work**. Download the grades first.
+**Cost:** Azure bills for the VM, its disk and its public address until you delete the resource group. Check the [Azure price calculator](https://azure.microsoft.com/pricing/calculator/) for `B2als v2` first. `az group delete -n Sciencescope` deletes everything, **including student work**. Download the grades first.
 
 **Backups:** 14 nightly copies stay in `/var/lib/science/backups` on the same VM. They protect against mistakes, not against losing the VM. Download the spreadsheet regularly and consider Azure Backup.
 

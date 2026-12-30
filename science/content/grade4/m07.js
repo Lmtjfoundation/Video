@@ -65,7 +65,7 @@ export default {
     multi('4.10C', 'Which TWO describe weather?', ['A thunderstorm hit Lubbock at noon', 'It is 31°C and sunny in Tyler now'], ['Deserts are dry year after year', 'Winters in Canada are usually snowy', 'The Gulf Coast is usually humid'], 'Weather is the condition of the air at one place and time.'),
     mc('4.10A', 'In a sealed bag model, drops form at the top of the bag and slide down. Which part of the water cycle do the sliding drops show?', ['Precipitation', 'Evaporation', 'Sunlight', 'Climate'], 'Drops falling down in the model stand for precipitation.'),
     mc('4.10A', 'What force pulls rain to the ground and makes rivers flow downhill?', ['Gravity', 'Magnetism', 'Friction', 'Sound'], 'Gravity pulls water toward the center of Earth.'),
-    mc('4.10C', 'It snowed in Houston one day last winter. What is true about Houston’s climate?', ['One snowy day does not change its climate', 'Houston now has a snowy climate', 'Houston has no climate', 'Houston will have snow every day'], 'Climate is the usual pattern over many years. One day is weather.'),
+    mc('4.10C', 'Suppose it snows in Houston on one winter day. What is true about Houston’s climate?', ['One snowy day does not change its climate', 'Houston now has a snowy climate', 'Houston has no climate', 'Houston will have snow every day'], 'Climate is the usual pattern over many years. One day is weather.'),
   ],
   final: [
     mc('4.10A', 'Which part of the water cycle changes liquid water to a gas?', ['Evaporation', 'Condensation', 'Precipitation', 'Runoff'], 'In evaporation, liquid water becomes water vapor.'),

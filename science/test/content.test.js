@@ -27,6 +27,13 @@ for (const m of modules) test(`${m.id} ${m.title}: complete and well formed`, ()
   for (const [w] of m.vocab) assert.ok(text.includes(w.toLowerCase()), `"${w}" is not in the reading`);
 });
 
+test('every science practice and recurring theme is taught', () => {
+  const taught = new Set(modules.flatMap(m => [...m.lab.practices, ...Object.values(m.more.codes).flat()]));
+  assert.deepEqual([...taught].sort(), Object.keys(course.practices).sort());
+  assert.equal(Object.keys(course.practices).length, 23);
+  for (const m of modules) { assert.ok(course.scopes[m.id]); assert.equal(m.more.build.criteria.length, 3); }
+});
+
 test('no question is repeated anywhere', () => {
   const stems = modules.flatMap(m => [...m.quiz, ...m.test, ...m.final]).map(q => q.stem + q.choices[0]);
   assert.equal(new Set(stems).size, stems.length);

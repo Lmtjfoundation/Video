@@ -131,9 +131,10 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
 
   /* ================= students ================= */
   const outline = m => ({ id: m.id, title: m.title, strand: m.strand, question: m.question, teks: m.teks });
+  const scopeOf = (course, set, id) => set.scopes?.[id] ?? { name: course.scopes[id], url: '', suggested: true }; // the teacher's own choice, or the matching name
   const curriculum = (course, set) => ({
-    title: course.title, strands: course.strands, scopes: set.scopes ?? {},
-    modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), final: n('final') }; }),
+    title: course.title, strands: course.strands, scopes: Object.fromEntries(course.modules.map(m => [m.id, scopeOf(course, set, m.id)])),
+    modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, more: { model: m.more.model.name, build: m.more.build.title, person: m.more.person.name, job: m.more.job.name, codes: [...new Set(Object.values(m.more.codes).flat())].sort().map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), final: n('final') }; }),
   });
   on('GET', '/curriculum', 'student', ({ who }) => { const cls = classOf(who.user); return curriculum(courseOf(cls), settingsOf(cls)); });
   on('GET', '/t/classes/:id/curriculum', 'teacher', ({ who, p }) => { const cls = myClass(who.user, p.id); return curriculum(courseOf(cls), settingsOf(cls)); });
@@ -149,7 +150,7 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), m = openModule(cls, p.id), [s] = gradebook(db, cls, who.user);
     const { quiz, test, final, video, ...lesson } = m, due = Object.fromEntries(assigned(cls).filter(a => a.module_id === p.id).map(a => [a.kind, { due: a.due, note: a.note, ...workStatus(a, s, iso()) }])), { teacherNote, ...lab } = m.lab, row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', who.user.id, m.id);
     return {
-      ...lesson, checks: m.checks.slice(0, 2), lab, due, scope: set.scopes?.[m.id] ?? null, counts: { quiz: quiz.length, test: test.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
+      ...lesson, checks: m.checks.slice(0, 2), lab, due, scope: scopeOf(course, set, m.id), counts: { quiz: quiz.length, test: test.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
       transcript: [m.hook, ...video, m.recap], work: forStudent(s, set, course).modules.find(x => x.id === m.id),
       labWork: row ? { data: JSON.parse(row.data), state: row.state, feedback: row.state === 'draft' || row.state === 'submitted' ? '' : row.feedback, rubric: row.state === 'scored' ? JSON.parse(row.rubric) : null } : null,
     };

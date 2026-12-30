@@ -4,7 +4,7 @@
 # The site opens at https://<site-name>.<region>.cloudapp.azure.com
 set -euo pipefail
 NAME="${1:-}"; REGION="${2:-southcentralus}"
-SIZE="${SIZE:-Standard_B2als_v2}"; GROUP="${GROUP:-$NAME-rg}"
+SIZE="${SIZE:-Standard_B2als_v2}"; GROUP="${GROUP:-Sciencescope}"
 export REPO="${REPO:-https://github.com/lmtjfoundation/video.git}" BRANCH="${BRANCH:-main}"
 [[ "$NAME" =~ ^[a-z][a-z0-9-]{1,40}[a-z0-9]$ ]] || { echo "Give a site name: 3 or more small letters, numbers or dashes. Example: bash create.sh room12-science"; exit 1; }
 RAW="$(sed -E 's#https://github.com/(.*)\.git#https://raw.githubusercontent.com/\1#' <<<"$REPO")/$BRANCH/science/deploy/azure"

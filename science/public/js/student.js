@@ -1,6 +1,6 @@
 import { act, api, ask, button, cast, chime, dataTable, due, fill, h, icon, readAloud, say, score, STEP, toast } from './ui.js';
 import { explore } from './explore.js';
-import { answerKey, labGuide, reading, rubricTable, videoPlayer } from './lesson.js';
+import { answerKey, further, labGuide, reading, rubricTable, videoPlayer } from './lesson.js';
 
 const STEPS = [['video', 'Watch'], ['explore', 'Explore'], ['reading', 'Read'], ['lab', 'Lab'], ['quiz', 'Quiz'], ['test', 'Test']];
 const isDone = (m, k) => (k === 'video' ? m.video >= 0.9 : k === 'reading' || k === 'explore' ? m[k] : k === 'lab' ? ['submitted', 'scored'].includes(m.lab.state) : m[k].state === 'done' || (k === 'quiz' && m.quiz.tries > 0));
@@ -36,7 +36,7 @@ export async function module({ params: [id, step], go }) {
   const panel = {
     video: () => [h('h2', 'Watch'), h('p.lead', m.hook), videoPlayer(m, k => api('PUT', `/modules/${id}/progress`, { video: k }).then(() => { if (k >= 0.9 && !isDone(w, 'video')) { w.video = k; tick('video'); } }, () => {})), h('div.row', onward)],
     explore: () => [h('h2', 'Explore'), explore(m, { finished: w.explore, done: () => { if (!isDone(w, 'explore')) api('PUT', `/modules/${id}/progress`, { explore: true }).then(() => { w.explore = true; tick('explore'); }, x => toast(x.message, true)); } }), h('div.row', onward)],
-    reading: () => [h('h2', 'Read'), reading(m), h('div.row', button(w.reading ? 'Next: Lab' : 'I finished reading', async () => { if (!w.reading) await api('PUT', `/modules/${id}/progress`, { reading: true }); go(`/m/${id}/lab`); }, { class: 'primary big' }))],
+    reading: () => [h('h2', 'Read'), reading(m), further(m), h('div.row', button(w.reading ? 'Next: Lab' : 'I finished reading', async () => { if (!w.reading) await api('PUT', `/modules/${id}/progress`, { reading: true }); go(`/m/${id}/lab`); }, { class: 'primary big' }))],
     lab: () => labPage(m, onward), quiz: () => gate(m, 'quiz', go), test: () => gate(m, 'test', go),
   }[step]();
   const tabs = h('nav.steps', { 'aria-label': 'Lesson steps' }, STEPS.map(([k, name]) => h('a', { href: `/m/${id}/${k}`, 'data-step': k, class: isDone(w, k) ? 'done' : '', 'aria-current': k === step ? 'step' : null }, icon(isDone(w, k) ? 'check' : k, { size: 22 }), name, h('span.sr', isDone(w, k) ? ' (done)' : ''))));
