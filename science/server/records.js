@@ -30,15 +30,15 @@ export function gradebook(db, cls, onlyStudent) {
       if (test?.state === 'done') forStandards.push(test);
       const rubric = lab?.rubric ? JSON.parse(lab.rubric) : null;
       const cells = {
-        quiz: cell(m.id, 'quiz', best && pct(best.points, best.max), best ? 'done' : mine.some(a => a.kind === 'quiz') ? 'open' : 'none', { tries: quizzes.length, attempt: quizzes.at(-1)?.id }),
-        lab: cell(m.id, 'lab', lab?.state === 'scored' ? pct(Object.values(rubric).reduce((a, b) => a + b, 0), course.rubric.length * 4) : null, lab?.state ?? 'none', { submitted: lab?.submitted }),
-        test: cell(m.id, 'test', test?.state === 'done' ? pct(test.points, test.max) : null, test?.state ?? 'none', { attempt: test?.id }),
+        quiz: cell(m.id, 'quiz', best && pct(best.points, best.max), best ? 'done' : mine.some(a => a.kind === 'quiz') ? 'open' : 'none', { tries: quizzes.length, attempt: quizzes.at(-1)?.id, doneAt: quizzes[0]?.submitted ?? null }),
+        lab: cell(m.id, 'lab', lab?.state === 'scored' ? pct(Object.values(rubric).reduce((a, b) => a + b, 0), course.rubric.length * 4) : null, lab?.state ?? 'none', { submitted: lab?.submitted, doneAt: lab?.first_submitted ?? null }),
+        test: cell(m.id, 'test', test?.state === 'done' ? pct(test.points, test.max) : null, test?.state ?? 'none', { attempt: test?.id, doneAt: test?.submitted ?? null }),
       };
-      return { id: m.id, video: p?.video ?? 0, reading: !!p?.reading, ...cells, grade: moduleGrade(Object.fromEntries(KINDS.map(k => [k, cells[k].score])), set.weights) };
+      return { id: m.id, video: p?.video ?? 0, reading: !!p?.reading, explore: !!p?.explore, videoAt: p?.video_at ?? null, readingAt: p?.reading_at ?? null, exploreAt: p?.explore_at ?? null, ...cells, grade: moduleGrade(Object.fromEntries(KINDS.map(k => [k, cells[k].score])), set.weights) };
     });
     const f = (attempts.get(`${s.id}|final`) ?? []).find(a => a.kind === 'final');
     if (f?.state === 'done') forStandards.push(f);
-    const final = cell('final', 'final', f?.state === 'done' ? pct(f.points, f.max) : null, f?.state ?? 'none', { attempt: f?.id });
+    const final = cell('final', 'final', f?.state === 'done' ? pct(f.points, f.max) : null, f?.state ?? 'none', { attempt: f?.id, doneAt: f?.submitted ?? null });
     return { id: s.id, name: s.name, username: s.username, localId: s.local_id, kind: s.kind, lastActive: s.last_active, modules, final, grade: courseGrade(modules.map(m => m.grade), final.score, set.finalWeight), standards: byStandard(forStandards) };
   });
 }
@@ -49,4 +49,15 @@ export function classStandards(course, students) {
     const got = students.map(s => s.standards[code]).filter(Boolean);
     return { code, text, students: got.length, pct: pct(got.reduce((a, g) => a + g.points, 0), got.reduce((a, g) => a + g.max, 0)) };
   });
+}
+
+export const WORK = ['video', 'explore', 'reading', 'lab', 'quiz', 'test']; // the steps of a module, in order
+/** Where one student stands on one assignment. A lab counts from the first time it was handed in, so a lab sent back for changes is not late. */
+export function workStatus(a, s, now) {
+  const m = a.kind === 'final' ? null : s.modules.find(x => x.id === a.module_id), cell = m ? m[a.kind] : s.final; let done, at;
+  if (['video', 'reading', 'explore'].includes(a.kind)) { done = a.kind === 'video' ? m.video >= 0.9 : m[a.kind]; at = m[`${a.kind}At`]; }
+  else { done = a.kind === 'lab' ? ['submitted', 'scored'].includes(cell.state) : !!cell.doneAt; at = cell.doneAt; if (!done && cell.override) return { status: 'done', at: null, late: false }; } // graded by hand, for example on paper
+  if (a.kind === 'lab' && cell.state === 'returned') return { status: 'returned', at, late: false };
+  if (done) return { status: 'done', at, late: !!at && at > a.due };
+  return { status: now > a.due ? 'missing' : 'todo', at: null, late: false };
 }

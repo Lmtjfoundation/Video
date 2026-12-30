@@ -8,7 +8,7 @@ import { createApi, Problem } from './api.js';
 import { newCode } from './auth.js';
 
 const PUBLIC = resolve(dirname(fileURLToPath(import.meta.url)), '../public');
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.woff2': 'font/woff2', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg', '.png': 'image/png', '.webp': 'image/webp', '.woff2': 'font/woff2', '.json': 'application/json; charset=utf-8', '.mp4': 'video/mp4', '.vtt': 'text/vtt; charset=utf-8', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json' };
 const SAFE = {
   'content-security-policy': "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'same-origin', 'permissions-policy': 'camera=(), microphone=(), geolocation=()',
@@ -30,7 +30,7 @@ async function sendFile(req, res, path) {
     file = join(PUBLIC, 'index.html'); info = await stat(file);
   }
   const ext = extname(file), tag = `"${info.size.toString(36)}-${Math.trunc(info.mtimeMs).toString(36)}"`;
-  const head = { ...SAFE, 'content-type': TYPES[ext] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'bytes', 'cache-control': ext === '.woff2' ? 'public, max-age=31536000' : /^\.(mp4|jpg)$/.test(ext) ? 'public, max-age=86400' : 'no-cache' };
+  const head = { ...SAFE, 'content-type': TYPES[ext] ?? 'application/octet-stream', etag: tag, 'accept-ranges': 'bytes', 'cache-control': ext === '.woff2' ? 'public, max-age=31536000' : /^\.(mp4|jpg|webp)$/.test(ext) ? 'public, max-age=86400' : 'no-cache' };
   if (req.headers['if-none-match'] === tag) { res.writeHead(304, head).end(); return; }
   let start = 0, end = info.size - 1, code = 200;
   const range = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range ?? '');

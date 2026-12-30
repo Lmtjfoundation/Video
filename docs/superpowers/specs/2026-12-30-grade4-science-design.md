@@ -39,3 +39,12 @@ A Grade 4 teacher in Texas gets a complete, truthful science course her students
 
 ## Left to the builder
 Visual design, module boundaries, file layout.
+
+## Added after approval
+
+- **Explore**: a sixth part in every module, an interactive model with missions. Finishing is recorded but not graded.
+- **Stop and think**: each video stops twice for a short question. Not graded.
+- **Ask the class**: the teacher shows a question, students vote on their own devices, talk, and can vote again. No names or rankings are shown.
+- **Assignments**: the teacher assigns any parts of a module, or the final, with a due date. Students see a list, due labels and updates. Late work is accepted and marked.
+- **Curriculum page**: the official wording of each standard and where it is taught and tested. The teacher can link each module to a scope in their own STEMscopes account.
+- **Hosting**: an Azure VM behind Caddy, with a domain added later.

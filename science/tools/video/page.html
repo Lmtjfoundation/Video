@@ -3,6 +3,7 @@
 @font-face{font-family:Atkinson;src:url(/public/fonts/atkinson-hyperlegible-latin-700-normal.woff2);font-weight:700}
 body{margin:0}</style><canvas id="c" width="1280" height="720"></canvas><script type="module">
 import * as S from './stage.js';
+import { loadCast } from './characters.js';
 const { W, H, C } = S;
 const canvas = document.getElementById('c'), ctx = canvas.getContext('2d', { alpha: false });
 S.use(ctx);
@@ -29,6 +30,7 @@ const recap = (t, d) => {
 };
 window.load = async (m, tm) => {
   mod = m; timing = tm; scenes = (await import(`./scenes/${m.id}.js`)).default;
+  await (window.castReady ??= loadCast(ctx));
   await Promise.all(['700 40px Bricolage', '800 40px Bricolage', '700 40px Atkinson'].map(f => document.fonts.load(f)));
 };
 const all = i => (i === 0 ? title : i === 6 ? recap : scenes[i - 1]);

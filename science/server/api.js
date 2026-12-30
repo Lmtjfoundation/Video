@@ -1,6 +1,6 @@
 import { checkSecret, guard, hashSecret, newCode, newPassphrase, newPictures, newToken, PICTURES, tidySecret, tokenHash } from './auth.js';
 import { cleanAnswers, hideKey, KINDS, makePaper, mark, round1, settingsOf } from './grading.js';
-import { classStandards, gradebook } from './records.js';
+import { classStandards, gradebook, WORK, workStatus } from './records.js';
 import { courseOf } from './courses.js';
 import { csv, xlsx } from './sheets.js';
 
@@ -73,6 +73,29 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     db.run("UPDATE attempts SET answers = ? WHERE id = ? AND state = 'open'", JSON.stringify(clean), a.id); return clean;
   };
 
+  /* ---- assignments and updates ---- */
+  const tell = (studentIds, type, data = {}) => { for (const id of studentIds) { db.run('INSERT INTO notices (student_id, type, data, created) VALUES (?, ?, ?, ?)', id, type, JSON.stringify(data), iso()); db.run('DELETE FROM notices WHERE student_id = ? AND id NOT IN (SELECT id FROM notices WHERE student_id = ? ORDER BY id DESC LIMIT 50)', id, id); } };
+  const everyone = cls => db.all('SELECT id FROM students WHERE class_id = ?', cls.id).map(s => s.id);
+  const titleOf = (cls, id) => (id === 'final' ? 'Final exam' : moduleOf(cls, id).title);
+  const assigned = cls => db.all('SELECT * FROM assignments WHERE class_id = ? ORDER BY due, module_id, id', cls.id);
+  const dueOf = v => { const d = new Date(String(v ?? '')); if (Number.isNaN(d.getTime())) no(400, 'Choose a due date and time.'); if (d <= now()) no(400, 'That time has already passed. Choose a later due date.'); if (d - now() > 400 * 864e5) no(400, 'Choose a due date within the next year.'); return d.toISOString(); };
+  const saveSettings = (cls, set) => db.run('UPDATE classes SET settings = ? WHERE id = ?', JSON.stringify(set), cls.id);
+
+  /* ---- live class questions ---- */
+  const LIVE_HOURS = 3; // a question left open is put away by itself
+  const liveOf = cls => { const l = db.one('SELECT * FROM live WHERE class_id = ?', cls.id); return l && now() - new Date(l.started) < LIVE_HOURS * 3600e3 ? l : null; };
+  const counts = (l, n, round) => { const c = Array(n).fill(0); for (const r of db.all('SELECT choice, COUNT(*) n FROM live_answers WHERE live_id = ? AND round = ? GROUP BY choice', l.id, round)) c[r.choice] = r.n; return c; };
+  const teacherLive = cls => {
+    const l = liveOf(cls); if (!l) return { live: null };
+    const q = moduleOf(cls, l.module_id).checks[l.question], c = counts(l, q.choices.length, l.round);
+    return { live: { id: l.id, module: l.module_id, question: l.question, state: l.state, round: l.round, stem: q.stem, choices: q.choices, correct: q.correct, why: q.why, counts: c, before: l.round > 1 ? counts(l, q.choices.length, l.round - 1) : null, answered: c.reduce((a, b) => a + b, 0), students: everyone(cls).length } };
+  };
+  const studentLive = (cls, student) => {
+    const l = liveOf(cls); if (!l) return null;
+    const q = moduleOf(cls, l.module_id).checks[l.question], mine = db.one('SELECT choice FROM live_answers WHERE live_id = ? AND student_id = ? AND round = ?', l.id, student.id, l.round);
+    return { id: l.id, round: l.round, state: l.state, stem: q.stem, choices: q.choices, mine: mine?.choice ?? null, ...(l.state === 'shown' && { correct: q.correct, why: q.why }) };
+  };
+
   const routes = [];
   const on = (method, pattern, role, fn) => routes.push({ method, role, fn, re: new RegExp('^/api' + pattern.replace(/:(\w+)/g, '(?<$1>[\\w-]+)') + '$') });
 
@@ -108,26 +131,35 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
 
   /* ================= students ================= */
   const outline = m => ({ id: m.id, title: m.title, strand: m.strand, question: m.question, teks: m.teks });
+  const curriculum = (course, set) => ({
+    title: course.title, strands: course.strands, scopes: set.scopes ?? {},
+    modules: course.modules.map(m => { const n = key => Object.fromEntries(m.teks.map(t => [t, m[key].filter(q => q.teks === t).length])); return { ...outline(m), standards: m.teks.map(t => ({ code: t, text: course.official[t] })), reading: m.reading.map(r => r.h), words: m.vocab.map(v => v[0]), lab: { title: m.lab.title, question: m.lab.question, practices: m.lab.practices.map(p => [p, course.practices[p]]) }, quiz: n('quiz'), test: n('test'), final: n('final') }; }),
+  });
+  on('GET', '/curriculum', 'student', ({ who }) => { const cls = classOf(who.user); return curriculum(courseOf(cls), settingsOf(cls)); });
+  on('GET', '/t/classes/:id/curriculum', 'teacher', ({ who, p }) => { const cls = myClass(who.user, p.id); return curriculum(courseOf(cls), settingsOf(cls)); });
   const forStudent = (s, set, course) => ({
     grade: round1(s.grade), final: { ...s.final, score: round1(s.final.score), open: set.finalOpen },
-    modules: s.modules.map((m, i) => ({ ...outline(course.modules[i]), open: !set.closed.includes(m.id), video: m.video, reading: m.reading, grade: round1(m.grade), ...Object.fromEntries(KINDS.map(k => [k, { ...m[k], score: round1(m[k].score) }])) })),
+    modules: s.modules.map((m, i) => ({ ...outline(course.modules[i]), open: !set.closed.includes(m.id), video: m.video, reading: m.reading, explore: m.explore, grade: round1(m.grade), ...Object.fromEntries(KINDS.map(k => [k, { ...m[k], score: round1(m[k].score) }])) })),
   });
   on('GET', '/course', 'student', ({ who }) => {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), [s] = gradebook(db, cls, who.user);
-    return { title: course.title, strands: course.strands, teks: course.teks, weights: set.weights, finalWeight: set.finalWeight, className: cls.name, ...forStudent(s, set, course) };
+    return { assignments: assigned(cls).map(a => ({ id: a.id, module: a.module_id, title: titleOf(cls, a.module_id), kind: a.kind, due: a.due, note: a.note, ...workStatus(a, s, iso()) })), title: course.title, strands: course.strands, teks: course.teks, weights: set.weights, finalWeight: set.finalWeight, className: cls.name, ...forStudent(s, set, course) };
   });
   on('GET', '/modules/:id', 'student', ({ who, p }) => {
     const cls = classOf(who.user), course = courseOf(cls), set = settingsOf(cls), m = openModule(cls, p.id), [s] = gradebook(db, cls, who.user);
-    const { quiz, test, final, video, ...lesson } = m, { teacherNote, ...lab } = m.lab, row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', who.user.id, m.id);
+    const { quiz, test, final, video, ...lesson } = m, due = Object.fromEntries(assigned(cls).filter(a => a.module_id === p.id).map(a => [a.kind, { due: a.due, note: a.note, ...workStatus(a, s, iso()) }])), { teacherNote, ...lab } = m.lab, row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', who.user.id, m.id);
     return {
-      ...lesson, lab, counts: { quiz: quiz.length, test: test.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
+      ...lesson, checks: m.checks.slice(0, 2), lab, due, scope: set.scopes?.[m.id] ?? null, counts: { quiz: quiz.length, test: test.length }, rubric: course.rubric, teksText: Object.fromEntries(m.teks.map(t => [t, course.teks[t]])),
       transcript: [m.hook, ...video, m.recap], work: forStudent(s, set, course).modules.find(x => x.id === m.id),
       labWork: row ? { data: JSON.parse(row.data), state: row.state, feedback: row.state === 'draft' || row.state === 'submitted' ? '' : row.feedback, rubric: row.state === 'scored' ? JSON.parse(row.rubric) : null } : null,
     };
   });
   on('PUT', '/modules/:id/progress', 'student', ({ who, p, body }) => {
     const m = openModule(classOf(who.user), p.id), video = Math.min(1, Math.max(0, Number(body.video) || 0));
-    db.run('INSERT INTO progress (student_id, module_id, video, reading) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET video = MAX(video, excluded.video), reading = MAX(reading, excluded.reading)', who.user.id, m.id, video, body.reading ? 1 : 0);
+    const read = body.reading ? 1 : 0, explored = body.explore ? 1 : 0, t = iso();
+    db.run(`INSERT INTO progress (student_id, module_id, video, reading, explore, video_at, reading_at, explore_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT DO UPDATE SET video = MAX(video, excluded.video), reading = MAX(reading, excluded.reading), explore = MAX(explore, excluded.explore), video_at = COALESCE(video_at, excluded.video_at), reading_at = COALESCE(reading_at, excluded.reading_at), explore_at = COALESCE(explore_at, excluded.explore_at)`,
+      who.user.id, m.id, video, read, explored, video >= 0.9 ? t : null, read ? t : null, explored ? t : null);
     return { ok: true };
   });
   on('POST', '/modules/:id/attempts', 'student', ({ who, p, body }) => { const cls = classOf(who.user); return studentSees(beginAttempt(who.user, cls, p.id, String(body.kind)), cls); });
@@ -155,8 +187,19 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
       if (blank.length) no(400, `Add ${blank.join(', ').replace(/, ([^,]*)$/, ' and $1')} before you hand in the lab.`);
     }
     const state = body.submit ? 'submitted' : row?.state ?? 'draft';
-    db.run('INSERT INTO labs (student_id, module_id, data, state, submitted) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data, state = excluded.state, submitted = COALESCE(excluded.submitted, submitted)', who.user.id, m.id, JSON.stringify(data), state, body.submit ? iso() : null);
+    db.run('INSERT INTO labs (student_id, module_id, data, state, submitted, first_submitted) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET data = excluded.data, state = excluded.state, submitted = COALESCE(excluded.submitted, submitted), first_submitted = COALESCE(first_submitted, excluded.first_submitted)', who.user.id, m.id, JSON.stringify(data), state, body.submit ? iso() : null, body.submit ? iso() : null);
     return { state };
+  });
+
+  on('GET', '/updates', 'student', ({ who }) => { // asked for every few seconds, so it stays small
+    const cls = classOf(who.user), list = db.all('SELECT * FROM notices WHERE student_id = ? ORDER BY id DESC LIMIT 30', who.user.id).map(n => { const d = JSON.parse(n.data); return { id: n.id, type: n.type, at: n.created, seen: !!n.seen, ...d, ...(d.module && { title: titleOf(cls, d.module) }) }; });
+    return { notices: list, unread: list.filter(n => !n.seen).length, live: studentLive(cls, who.user) };
+  });
+  on('POST', '/updates/seen', 'student', ({ who, body }) => { db.run('UPDATE notices SET seen = 1 WHERE student_id = ? AND id <= ?', who.user.id, num(body.upTo, 0, Number.MAX_SAFE_INTEGER, 'That')); return { ok: true }; });
+  on('PUT', '/live/:id', 'student', ({ who, p, body }) => {
+    const cls = classOf(who.user), l = liveOf(cls); if (!l || l.id !== Number(p.id) || l.state !== 'open' || (body.round != null && body.round !== l.round)) no(409, 'Your teacher has moved on from this question.');
+    const n = moduleOf(cls, l.module_id).checks[l.question].choices.length, choice = num(body.choice, 0, n - 1, 'The choice'); if (!Number.isInteger(choice)) no(400, 'Pick one of the answers.');
+    db.run('INSERT INTO live_answers (live_id, student_id, round, choice) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET choice = excluded.choice', l.id, who.user.id, l.round, choice); return { live: studentLive(cls, who.user) };
   });
 
   /* ================= teachers ================= */
@@ -179,8 +222,14 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
     if (body.finalWeight != null) set.finalWeight = num(body.finalWeight, 0, 100, 'The final exam weight');
     if (typeof body.finalOpen === 'boolean') set.finalOpen = body.finalOpen;
     if (Array.isArray(body.closed)) set.closed = known(body.closed);
-    if (Array.isArray(body.released)) set.released = known(body.released, ['final']);
+    if (body.scope) { // where this module lives in the teacher's own licensed STEMscopes account
+      const id = moduleOf(cls, String(body.scope.module)).id, name = long(body.scope.name, 120).trim(), url = long(body.scope.url, 500).trim(); set.scopes = { ...set.scopes };
+      if (url && !(URL.canParse(url) && new URL(url).protocol === 'https:')) no(400, 'Paste the whole link. It starts with https://');
+      if (name || url) set.scopes[id] = { name, url }; else delete set.scopes[id];
+    }
+    const shownBefore = set.released; if (Array.isArray(body.released)) set.released = known(body.released, ['final']);
     db.run('UPDATE classes SET name = ?, settings = ? WHERE id = ?', body.name == null ? cls.name : text(body.name, 60, 'a class name'), JSON.stringify(set), cls.id);
+    for (const id of set.released.filter(x => !shownBefore.includes(x))) tell(db.all("SELECT DISTINCT a.student_id id FROM attempts a JOIN students s ON s.id = a.student_id WHERE s.class_id = ? AND a.module_id = ? AND a.kind <> 'quiz' AND a.state = 'done' AND a.void = 0", cls.id, id).map(r => r.id), 'answers', { module: id });
     return { settings: set };
   });
   on('DELETE', '/t/classes/:id', 'teacher', ({ who, p, body }) => {
@@ -228,10 +277,10 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   on('POST', '/t/students/:id/labs/:module', 'teacher', ({ who, p, body }) => {
     const { student, cls } = myStudent(who.user, p.id), m = moduleOf(cls, p.module), row = db.one('SELECT * FROM labs WHERE student_id = ? AND module_id = ?', student.id, m.id), feedback = long(body.feedback, 2000).trim();
     if (!row || row.state === 'draft') no(409, 'This lab has not been handed in yet.');
-    if (body.sendBack) { if (!feedback) no(400, 'Write a note so the student knows what to change.'); db.run("UPDATE labs SET state = 'returned', feedback = ? WHERE student_id = ? AND module_id = ?", feedback, student.id, m.id); return { state: 'returned' }; }
+    if (body.sendBack) { if (!feedback) no(400, 'Write a note so the student knows what to change.'); db.run("UPDATE labs SET state = 'returned', feedback = ? WHERE student_id = ? AND module_id = ?", feedback, student.id, m.id); tell([student.id], 'returned', { module: m.id }); return { state: 'returned' }; }
     if (row.state === 'returned') no(409, 'This lab is with the student for changes.');
     const rubric = Object.fromEntries(courseOf(cls).rubric.map(([k, label]) => { const n = num(body.rubric?.[k], 0, 4, `The ${label} score`); if (!Number.isInteger(n)) no(400, 'Rubric scores are whole numbers.'); return [k, n]; }));
-    db.run("UPDATE labs SET state = 'scored', rubric = ?, feedback = ?, scored = ? WHERE student_id = ? AND module_id = ?", JSON.stringify(rubric), feedback, iso(), student.id, m.id);
+    db.run("UPDATE labs SET state = 'scored', rubric = ?, feedback = ?, scored = ? WHERE student_id = ? AND module_id = ?", JSON.stringify(rubric), feedback, iso(), student.id, m.id); tell([student.id], 'scored', { module: m.id });
     return { state: 'scored' };
   });
   on('GET', '/t/students/:id/attempts/:attempt', 'teacher', ({ who, p }) => {
@@ -242,13 +291,48 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
   on('PUT', '/t/students/:id/grade', 'teacher', ({ who, p, body }) => {
     const { student, cls } = myStudent(who.user, p.id); cellOf(cls, body.module, body.kind);
     db.run('INSERT INTO overrides (student_id, module_id, kind, score, note, set_at) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO UPDATE SET score = excluded.score, note = excluded.note, set_at = excluded.set_at', student.id, body.module, body.kind, num(body.score, 0, 100, 'The grade'), text(body.note, 300, 'a note that says why'), iso());
+    tell([student.id], 'grade', { module: body.module, kind: body.kind });
     return { ok: true };
   });
   on('DELETE', '/t/students/:id/grade', 'teacher', ({ who, p, body }) => { const { student } = myStudent(who.user, p.id); db.run('DELETE FROM overrides WHERE student_id = ? AND module_id = ? AND kind = ?', student.id, String(body.module), String(body.kind)); return { ok: true }; });
   on('POST', '/t/students/:id/reopen', 'teacher', ({ who, p, body }) => { // the first try is kept in the database but no longer counts
     const { student } = myStudent(who.user, p.id), r = db.run("UPDATE attempts SET void = 1 WHERE student_id = ? AND module_id = ? AND kind IN ('test', 'final') AND void = 0", student.id, String(body.module));
-    if (!r.changes) no(404, 'There is no test to reopen.'); return { ok: true };
+    if (!r.changes) no(404, 'There is no test to reopen.'); tell([student.id], 'reopened', { module: String(body.module) }); return { ok: true };
   });
+  /* ---- assignments ---- */
+  const zone = tz => { try { new Intl.DateTimeFormat('en-US', { timeZone: String(tz) }); return String(tz); } catch { return null; } };
+  on('GET', '/t/classes/:id/assignments', 'teacher', ({ who, p }) => {
+    const cls = myClass(who.user, p.id), students = gradebook(db, cls), t = iso();
+    return { students: students.length, assignments: assigned(cls).map(a => { const all = students.map(s => ({ id: s.id, name: s.name, ...workStatus(a, s, t) })); return { id: a.id, module: a.module_id, title: titleOf(cls, a.module_id), kind: a.kind, due: a.due, note: a.note, done: all.filter(x => x.status === 'done').length, late: all.filter(x => x.late).map(x => ({ id: x.id, name: x.name })), left: all.filter(x => x.status !== 'done').map(x => ({ id: x.id, name: x.name, status: x.status })) }; }) };
+  });
+  on('POST', '/t/classes/:id/assignments', 'teacher', ({ who, p, body }) => db.tx(() => {
+    const cls = myClass(who.user, p.id), set = settingsOf(cls), id = String(body.module), final = id === 'final'; if (!final) moduleOf(cls, id);
+    const kinds = (final ? ['final'] : WORK).filter(k => Array.isArray(body.kinds) && body.kinds.includes(k)), due = dueOf(body.due), note = long(body.note, 300).trim(); if (!kinds.length) no(400, 'Choose at least one part to assign.');
+    const old = kinds.filter(k => db.one('SELECT 1 FROM assignments WHERE class_id = ? AND module_id = ? AND kind = ?', cls.id, id, k)); if (old.length) no(409, `Already assigned: ${old.map(k => ({ video: 'video', explore: 'explore', reading: 'reading', lab: 'lab', quiz: 'quiz', test: 'test', final: 'final exam' })[k]).join(', ')}. Change the due date in the list instead.`);
+    for (const k of kinds) db.run('INSERT INTO assignments (class_id, module_id, kind, due, note, created) VALUES (?, ?, ?, ?, ?, ?)', cls.id, id, k, due, note, iso());
+    if (final) set.finalOpen = true; else set.closed = set.closed.filter(x => x !== id); // assigned work has to be open
+    set.tz = zone(body.tz) ?? set.tz; saveSettings(cls, set); tell(everyone(cls), 'assigned', { module: id, kinds, due, note }); return { ok: true };
+  }));
+  const myWork = (teacher, id) => { const a = db.one('SELECT a.* FROM assignments a JOIN classes c ON c.id = a.class_id WHERE a.id = ? AND c.teacher_id = ?', Number(id), teacher.id) ?? no(404, 'That assignment was not found.'); return { a, cls: db.one('SELECT * FROM classes WHERE id = ?', a.class_id) }; };
+  on('PATCH', '/t/assignments/:id', 'teacher', ({ who, p, body }) => {
+    const { a, cls } = myWork(who.user, p.id), due = body.due == null || body.due === a.due ? a.due : dueOf(body.due), note = body.note == null ? a.note : long(body.note, 300).trim();
+    db.run('UPDATE assignments SET due = ?, note = ? WHERE id = ?', due, note, a.id); if (due !== a.due) tell(everyone(cls), 'moved', { module: a.module_id, kinds: [a.kind], due, note }); return { ok: true };
+  });
+  on('DELETE', '/t/assignments/:id', 'teacher', ({ who, p }) => { const { a, cls } = myWork(who.user, p.id); db.run('DELETE FROM assignments WHERE id = ?', a.id); tell(everyone(cls), 'removed', { module: a.module_id, kinds: [a.kind] }); return { ok: true }; });
+
+  /* ---- live class questions ---- */
+  on('GET', '/t/classes/:id/live', 'teacher', ({ who, p }) => teacherLive(myClass(who.user, p.id)));
+  on('POST', '/t/classes/:id/live', 'teacher', ({ who, p, body }) => {
+    const cls = myClass(who.user, p.id), m = moduleOf(cls, String(body.module)), n = num(body.question, 0, m.checks.length - 1, 'The question'); if (!Number.isInteger(n)) no(400, 'Choose a question.');
+    db.tx(() => { db.run('DELETE FROM live WHERE class_id = ?', cls.id); db.run('INSERT INTO live (id, class_id, module_id, question, started) VALUES (?, ?, ?, ?, ?)', now().getTime() * 1000 + Math.trunc(Math.random() * 1000), cls.id, m.id, n, iso()); }); return teacherLive(cls);
+  });
+  on('PATCH', '/t/classes/:id/live', 'teacher', ({ who, p, body }) => {
+    const cls = myClass(who.user, p.id), l = liveOf(cls) ?? no(409, 'No question is open.');
+    if (body.action === 'show') db.run("UPDATE live SET state = 'shown' WHERE id = ?", l.id); else if (body.action === 'again') db.run("UPDATE live SET state = 'open', round = round + 1 WHERE id = ?", l.id); else if (body.action === 'close') db.run('DELETE FROM live WHERE id = ?', l.id); else no(400, 'Unknown action.');
+    return teacherLive(cls);
+  });
+
+  on('GET', '/t/lessons', 'teacher', () => ({ modules: courseOf({ course: 'grade4' }).modules.map(outline) }));
   on('GET', '/t/lessons/:id', 'teacher', ({ p }) => { // lesson preview with the answer key
     const course = courseOf({ course: 'grade4' }); if (p.id === 'final') return { id: 'final', title: 'Final exam', questions: course.questionsFor('final') };
     const m = course.modules.find(x => x.id === p.id) ?? no(404, 'That module was not found.');
@@ -261,14 +345,16 @@ export function createApi({ db, setupCode, now = () => new Date(), limits }) {
       ...students.map(s => [s.name, s.localId, s.username, round1(s.grade), round1(s.final.score), ...s.modules.flatMap(m => [round1(m.grade), ...KINDS.map(k => round1(m[k].score))])])];
     const codes = Object.keys(course.teks), standards = [['Student', ...codes.map(c => `${c} (%)`)], ...students.map(s => [s.name, ...codes.map(c => (s.standards[c] ? round1(s.standards[c].points / s.standards[c].max * 100) : null))])];
     const said = { none: 'Not started', open: 'Started', done: 'Finished', draft: 'Started', submitted: 'Needs a score', returned: 'Sent back', scored: 'Scored' };
-    const details = [['Student', 'Module', 'Work', 'Grade used', 'Score earned', 'Status', 'Quiz tries', 'Teacher note'], ...students.flatMap(s => [...s.modules.flatMap((m, i) => KINDS.map(k => [s.name, course.modules[i].title, W[k], round1(m[k].score), round1(m[k].earned), said[m[k].state], k === 'quiz' ? m[k].tries : null, m[k].override?.note ?? null])), [s.name, 'Final exam', 'Final', round1(s.final.score), round1(s.final.earned), said[s.final.state], null, s.final.override?.note ?? null]])];
+    const day = at => (at ? new Intl.DateTimeFormat('en-US', { timeZone: set.tz ?? 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }).format(new Date(at)).replace(/\u202f/g, ' ') : null);
+    const plan = new Map(assigned(cls).map(a => [`${a.module_id}|${a.kind}`, a])), dates = (s, id, k, c) => { const a = plan.get(`${id}|${k}`), w = a && workStatus(a, s, iso()); return [a ? day(a.due) : null, day(c.doneAt), !w ? null : w.late ? 'Late' : w.status === 'missing' ? 'Missing' : null]; };
+    const details = [['Student', 'Module', 'Work', 'Grade used', 'Score earned', 'Status', 'Quiz tries', 'Due', 'First handed in', 'Late', 'Teacher note'], ...students.flatMap(s => [...s.modules.flatMap((m, i) => KINDS.map(k => [s.name, course.modules[i].title, W[k], round1(m[k].score), round1(m[k].earned), said[m[k].state], k === 'quiz' ? m[k].tries : null, ...dates(s, m.id, k, m[k]), m[k].override?.note ?? null])), [s.name, 'Final exam', 'Final', round1(s.final.score), round1(s.final.earned), said[s.final.state], null, ...dates(s, 'final', 'final', s.final), s.final.override?.note ?? null]])];
     const how = [['How the grades work', ''], ['Class', cls.name], ['Course', course.title], ['Downloaded', iso().slice(0, 10)], ['Module grade', `Quiz ${set.weights.quiz}%, lab ${set.weights.lab}%, test ${set.weights.test}%`], ['Course grade', `Average of module grades ${100 - set.finalWeight}%, final exam ${set.finalWeight}%`], ['Empty cells', 'No score yet. Empty scores are left out of averages; they do not count as zero.'], ['Standards', 'Percent of points on tests and the final for each TEKS. Quiz answers are used until a test is taken.']];
     return { grades, standards, details, how };
   };
   const file = (cls, ext) => `${cls.name.normalize('NFKD').replace(/[^\w -]+/g, '').trim().replace(/\s+/g, '-') || 'class'}-grades-${iso().slice(0, 10)}.${ext}`;
   on('GET', '/t/classes/:id/grades.xlsx', 'teacher', ({ who, p }) => {
     const cls = myClass(who.user, p.id), b = book(cls);
-    return { file: file(cls, 'xlsx'), type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', data: xlsx([{ name: 'Gradebook', rows: b.grades, widths: [24, 14, 14, 13, 11, ...b.grades[0].slice(5).map((_, i) => (i % 4 ? 9 : 20))] }, { name: 'Standards', rows: b.standards, widths: [24] }, { name: 'Details', rows: b.details, widths: [24, 34, 8, 11, 12, 14, 10, 50] }, { name: 'About', rows: b.how, widths: [22, 90] }]) };
+    return { file: file(cls, 'xlsx'), type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', data: xlsx([{ name: 'Gradebook', rows: b.grades, widths: [24, 14, 14, 13, 11, ...b.grades[0].slice(5).map((_, i) => (i % 4 ? 9 : 20))] }, { name: 'Standards', rows: b.standards, widths: [24] }, { name: 'Details', rows: b.details, widths: [24, 34, 8, 11, 12, 14, 10, 24, 24, 10, 50] }, { name: 'About', rows: b.how, widths: [22, 90] }]) };
   });
   on('GET', '/t/classes/:id/grades.csv', 'teacher', ({ who, p }) => { const cls = myClass(who.user, p.id); return { file: file(cls, 'csv'), type: 'text/csv; charset=utf-8', data: Buffer.from(csv(book(cls).grades)) }; });
 

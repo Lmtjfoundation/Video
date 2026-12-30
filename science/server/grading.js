@@ -2,7 +2,7 @@
 import { randomInt } from 'node:crypto';
 
 export const KINDS = ['quiz', 'lab', 'test'];
-export const DEFAULTS = { weights: { quiz: 20, lab: 30, test: 50 }, finalWeight: 20, finalOpen: false, closed: [], released: [] };
+export const DEFAULTS = { weights: { quiz: 20, lab: 30, test: 50 }, finalWeight: 20, finalOpen: false, closed: [], released: [], scopes: {} };
 export const settingsOf = row => { const s = JSON.parse(row.settings || '{}'); return { ...DEFAULTS, ...s, weights: { ...DEFAULTS.weights, ...s.weights } }; };
 
 const shuffle = (list, rand) => { const a = [...list]; for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; };

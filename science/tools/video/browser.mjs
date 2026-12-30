@@ -6,7 +6,7 @@ import { extname, join, normalize } from 'node:path';
 import { modules } from '../../content/grade4/index.js';
 
 const root = new URL('../../', import.meta.url).pathname;
-const type = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2' };
+const type = { '.html': 'text/html', '.js': 'text/javascript', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 
 export async function open(audioDir) {
   const { chromium } = createRequire(import.meta.url)('playwright');

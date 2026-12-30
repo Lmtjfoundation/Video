@@ -1,7 +1,7 @@
 // node tools/video/render.mjs <audioDir> [ids]  → public/media/<id>.mp4, .vtt, .jpg (poster) and <id>-1..5.jpg (reading pictures)
 import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdir, writeFile, rm } from 'node:fs/promises';
+import { mkdir, readFile, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { modules } from '../../content/grade4/index.js';
@@ -23,6 +23,10 @@ for (const id of ids ? ids.split(',') : modules.map(m => m.id)) {
   for (let i = 1; i <= 5; i++) { await b.page.evaluate(([i, f]) => still(i, f), [i, MOMENT[`${id}-${i}`] ?? 0.97]); await save(`${id}-${i}.jpg`); }
   if (process.env.STILLS) continue;
   await writeFile(join(out, `${id}.vtt`), 'WEBVTT\n\n' + T.cues.map(c => `${stamp(c.start)} --> ${stamp(c.end)}\n${c.text}\n`).join('\n'));
+
+  // where the player stops for the stop-and-think questions: the ends of scenes 2 and 4
+  const at = join(out, 'pauses.json'), pauses = JSON.parse(await readFile(at, 'utf8').catch(() => '{}'));
+  await writeFile(at, JSON.stringify({ ...pauses, [id]: [T.scenes[2].end, T.scenes[4].end] }));
 
   const music = join(tmpdir(), `${id}-bed-${process.pid}.f32`);
   await writeFile(music, bed(T.duration, T.scenes.slice(1).map(s => s.start), m.strand, Number(id.slice(1))));
