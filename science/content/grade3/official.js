@@ -1,0 +1,26 @@
+// The exact words of the Grade 3 science standards: 19 Tex. Admin. Code §112.5(b), adopted 2021.
+// Source: https://www.law.cornell.edu/regulations/texas/19-Tex-Admin-Code-SS-112-5 (checked December 2026).
+export const official = {
+  '3.6A': 'measure, test, and record physical properties of matter, including temperature, mass, magnetism, and the ability to sink or float in water',
+  '3.6B': 'describe and classify samples of matter as solids, liquids, and gases and demonstrate that solids have a definite shape and that liquids and gases take the shape of their container',
+  '3.6C': 'predict, observe, and record changes in the state of matter caused by heating or cooling in a variety of substances such as ice becoming liquid water, condensation forming on the outside of a glass, or liquid water being heated to the point of becoming water vapor (gas)',
+  '3.6D': 'demonstrate that materials can be combined based on their physical properties to create or modify objects such as building a tower or adding clay to sand to make a stronger brick and justify the selection of materials based on their physical properties',
+  '3.7A': 'demonstrate and describe forces acting on an object in contact or at a distance, including magnetism, gravity, and pushes and pulls',
+  '3.7B': 'plan and conduct a descriptive investigation to demonstrate and explain how position and motion can be changed by pushing and pulling objects such as swings, balls, and wagons',
+  '3.8A': 'identify everyday examples of energy, including light, sound, thermal, and mechanical',
+  '3.8B': 'plan and conduct investigations that demonstrate how the speed of an object is related to its mechanical energy',
+  '3.9A': 'construct models and explain the orbits of the Sun, Earth, and Moon in relation to each other',
+  '3.9B': "identify the order of the planets in Earth's solar system in relation to the Sun",
+  '3.10A': 'compare and describe day-to-day weather in different locations at the same time, including air temperature, wind direction, and precipitation',
+  '3.10B': 'investigate and explain how soils such as sand and clay are formed by weathering of rock and by decomposition of plant and animal remains',
+  '3.10C': "model and describe rapid changes in Earth's surface such as volcanic eruptions, earthquakes, and landslides",
+  '3.11A': 'explore and explain how humans use natural resources such as in construction, in agriculture, in transportation, and to make products',
+  '3.11B': 'explain why the conservation of natural resources is important',
+  '3.11C': 'identify ways to conserve natural resources through reducing, reusing, or recycling',
+  '3.12A': 'explain how temperature and precipitation affect animal growth and behavior through migration and hibernation and plant responses through dormancy',
+  '3.12B': 'identify and describe the flow of energy in a food chain and predict how changes in a food chain such as removal of frogs from a pond or bees from a field affect the ecosystem',
+  '3.12C': 'describe how natural changes to the environment such as floods and droughts cause some organisms to thrive and others to perish or move to new locations',
+  '3.12D': 'identify fossils as evidence of past living organisms and environments, including common Texas fossils',
+  '3.13A': 'explore and explain how external structures and functions of animals such as the neck of a giraffe or webbed feet on a duck enable them to survive in their environment',
+  '3.13B': 'explore, illustrate, and compare life cycles in organisms such as beetles, crickets, radishes, or lima beans',
+};

@@ -5,6 +5,10 @@ Ai vids
 
 An animated trailer with an original soundtrack, MP4 exports for YouTube and Shorts/Reels/TikTok, and a subscribe landing page. See [`promo/README.md`](promo/README.md).
 
+## 🔬 Lone Star Science
+
+A Grade 4 science course aligned to the Texas TEKS, with videos, interactive activities, labs, tests, student logins and a teacher gradebook. See [`science/README.md`](science/README.md).
+
 ## 🎮 Grand Theft: Southern Heat
 
 A GTA V-style open-world browser game set in **Dallas**, **New Orleans** and **Atlanta**. See [`game/README.md`](game/README.md).
