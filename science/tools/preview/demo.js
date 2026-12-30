@@ -38,6 +38,7 @@ const sample = async ({ course, name, kids, claim, evidence, reasoning, ask }) =
   await send(who(0), 'PUT', '/modules/m02/progress', { video: 1 });
   clock = 0; rooms[course] = { cls, card: cards[0], token: token[who(0)], path: '/' };
 };
+await sample({ course: 'grade3', name: 'Grade 3 sample class', kids: ['Mia', 'Noah', 'Omar', 'Pia', 'Quinn', 'Rosa'], claim: 'Sample claim: we can use tests to describe any object.', evidence: 'Sample evidence: the block had more mass than the clip, but the block floated and the clip sank.', reasoning: 'Sample reasoning: mass and floating are two different properties.', ask: 'What did the scale show?' });
 await sample({ course: 'grade4', name: 'Grade 4 sample class', kids: ['Ana', 'Ben', 'Cruz', 'Dia', 'Eli', 'Faith'], claim: 'Sample claim: each object has its own set of properties.', evidence: 'Sample evidence: the steel clip was pulled by the magnet, and the foil was not.', reasoning: 'Sample reasoning: magnetism is a property that I can test.', ask: 'Tell me which test showed you that.' });
 await sample({ course: 'grade5', name: 'Grade 5 sample class', kids: ['Gabe', 'Hana', 'Ivy', 'Jude', 'Kira', 'Leo'], claim: 'Sample claim: we can tell materials apart by testing their properties.', evidence: 'Sample evidence: the metal lit the bulb, and the plastic did not.', reasoning: 'Sample reasoning: a metal is a conductor, so electrical energy can move through it.', ask: 'Which test showed you that?' });
 let grade = 'grade4'; token.student = rooms[grade].token;

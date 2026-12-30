@@ -29,7 +29,7 @@ export default {
     { h: 'What if the frogs were gone?', fig: 4, cap: 'With no frogs, there are more insects.', p: [
       'Each part of a food chain depends on the others. If frogs disappear from a pond, more insects live, because fewer are eaten. More insects eat more plants.',
       'The animals that eat frogs change too. Herons and snakes have less food. Some may leave, and some may starve. One change moves up and down the chain.' ] },
-    { h: 'What if the bees were gone?', fig: 5, cap: 'Bees carry pollen from flower to flower.', p: [
+    { h: 'What if the bees were gone?', fig: 5, cap: 'With no bees, there are fewer seeds and fruits.', p: [
       'Bees visit flowers to get sweet nectar. As they go, they carry **pollen** from flower to flower. Many plants need this to make seeds and fruit.',
       'If the bees left a field, many flowers would make fewer seeds. Then there would be fewer new plants next year. Mice and birds that eat the seeds would have less food. So would the hawks and snakes that eat the mice.' ] },
   ],

@@ -1,7 +1,7 @@
 // Explore: one hands-on activity for each module. Each is a simple model with missions. Nothing here is graded.
 import * as S from './stage.js';
 import { button, chime, fill, h, icon, say } from './ui.js';
-const { W, H } = S, BOOKS = { grade4: () => import('./explore/grade4.js'), grade5: () => import('./explore/grade5.js') }, courseIn = m => m.media.split('/').at(-2);
+const { W, H } = S, BOOKS = { grade3: () => import('./explore/grade3.js'), grade4: () => import('./explore/grade4.js'), grade5: () => import('./explore/grade5.js') }, courseIn = m => m.media.split('/').at(-2);
 /** The activities of one course, loaded only when they are needed. */
 export const activities = async m => (await BOOKS[courseIn(m)]()).ACTIVITIES;
 const quiet = matchMedia('(prefers-reduced-motion: reduce)');
